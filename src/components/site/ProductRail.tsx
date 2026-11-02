@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { ProductCard } from "./ProductCard";
-import { isReadyNow } from "@/lib/catalog";
+import { isListed, isReadyNow } from "@/lib/catalog";
 import { useProductsState } from "@/lib/store";
 import { CardsSkeleton } from "./Skeletons";
 
@@ -10,7 +10,7 @@ import { CardsSkeleton } from "./Skeletons";
 export function ProductRail({ kind, limit = 4 }: { kind: "featured" | "new" | "ready"; limit?: number }) {
   const { items, loaded } = useProductsState();
   const list = useMemo(() => {
-    const products = items.filter((p) => p.active);
+    const products = items.filter(isListed);
     const pick =
       kind === "featured"
         ? products.filter((p) => p.featured)

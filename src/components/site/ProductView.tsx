@@ -6,13 +6,14 @@ import { Clock, Minus, Plus, Truck } from "lucide-react";
 import { SmartImage } from "@/components/SmartImage";
 import { ProductCard } from "./ProductCard";
 import { StockTag } from "./StockTag";
-import { MADE_TO_ORDER_LEAD, bundleLabel, colorImage, formatPrice, formatSize, getCategory, isBundle } from "@/lib/catalog";
-import { addToCart, setCartOpen, useActiveProducts, useProduct, useProductsState } from "@/lib/store";
+import { MADE_TO_ORDER_LEAD, bundleLabel, colorImage, formatPrice, formatSize, getCategory, isBundle, isListed } from "@/lib/catalog";
+import { addToCart, setCartOpen, useActiveProducts, useProduct, useProducts, useProductsState } from "@/lib/store";
 import { ProductSkeleton } from "./Skeletons";
 
 export function ProductView({ slug }: { slug: string }) {
   const product = useProduct(slug);
   const all = useActiveProducts();
+  const everything = useProducts();
   // Picked photo; until then, the photo of the selected colour
   const [active, setActive] = useState<number | null>(null);
   const [colorId, setColorId] = useState<string | null>(null);
@@ -22,7 +23,7 @@ export function ProductView({ slug }: { slug: string }) {
 
   if (!loaded) return <ProductSkeleton />;
 
-  if (!product || !product.active) {
+  if (!product || !isListed(product)) {
     return (
       <div className="container-lux flex flex-col items-center py-32 text-center">
         <p className="eyebrow">Not available</p>
@@ -40,11 +41,13 @@ export function ProductView({ slug }: { slug: string }) {
   const image = product.images[Math.min(shown, product.images.length - 1)];
   const size = formatSize(product.size);
   // Sets: the pieces in this one, or the sets this piece is part of
+  // (pieces may be set-only, so look them up in the whole catalogue)
   const setPieces = (product.bundle ?? []).flatMap((b) => {
-    const p = all.find((x) => x.id === b.productId);
+    const p = everything.find((x) => x.id === b.productId);
     return p ? [{ p, qty: b.qty }] : [];
   });
-  const separatePrice = setPieces.reduce((s, x) => s + x.p.price * x.qty, 0);
+  // "Bought separately" only makes sense when every piece is sold on its own
+  const separatePrice = setPieces.every((x) => isListed(x.p)) ? setPieces.reduce((s, x) => s + x.p.price * x.qty, 0) : 0;
   const sets = all.filter((p) => p.bundle?.some((b) => b.productId === product.id));
   const related = all.filter((p) => p.category === product.category && p.id !== product.id).slice(0, 4);
 
@@ -109,13 +112,23 @@ export function ProductView({ slug }: { slug: string }) {
                   <ul className="mt-3 space-y-2">
                     {setPieces.map(({ p, qty }) => (
                       <li key={p.id}>
-                        <Link href={`/product/${p.slug}`} className="flex items-center gap-3 text-sm hover:underline">
-                          <span className="relative size-12 shrink-0 overflow-hidden bg-linen">
-                            <SmartImage src={p.images[0]} alt="" fill sizes="48px" className="object-cover" />
-                          </span>
-                          <span className="flex-1">{qty} × {p.name}</span>
-                          <span className="text-stone">{formatPrice(p.price)} each</span>
-                        </Link>
+                        {isListed(p) ? (
+                          <Link href={`/product/${p.slug}`} className="flex items-center gap-3 text-sm hover:underline">
+                            <span className="relative size-12 shrink-0 overflow-hidden bg-linen">
+                              <SmartImage src={p.images[0]} alt="" fill sizes="48px" className="object-cover" />
+                            </span>
+                            <span className="flex-1">{qty} × {p.name}</span>
+                            <span className="text-stone">{formatPrice(p.price)} each</span>
+                          </Link>
+                        ) : (
+                          // Set-only piece: not sold alone, so no link or price
+                          <div className="flex items-center gap-3 text-sm">
+                            <span className="relative size-12 shrink-0 overflow-hidden bg-linen">
+                              {p.images[0] && <SmartImage src={p.images[0]} alt="" fill sizes="48px" className="object-cover" />}
+                            </span>
+                            <span className="flex-1">{qty} × {p.name}</span>
+                          </div>
+                        )}
                       </li>
                     ))}
                   </ul>

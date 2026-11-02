@@ -18,7 +18,7 @@ import {
   updateDoc,
 } from "firebase/firestore";
 import { auth, db, isAdminEmail } from "./firebase";
-import { bundleParts, colorImage, resolveProduct, type BundlePart, type Product } from "./catalog";
+import { bundleParts, colorImage, isListed, resolveProduct, type BundlePart, type Product } from "./catalog";
 import { deleteHostedImages } from "./image";
 
 type Listener = () => void;
@@ -196,7 +196,7 @@ export const useProductsState = () => productsCol.use();
 export const useProducts = () => productsCol.use().items;
 export const useActiveProducts = () => {
   const all = useProducts();
-  return useMemo(() => all.filter((p) => p.active), [all]);
+  return useMemo(() => all.filter(isListed), [all]);
 };
 export const useProduct = (idOrSlug: string) => useProducts().find((p) => p.id === idOrSlug || p.slug === idOrSlug);
 
@@ -215,6 +215,8 @@ export async function deleteProduct(id: string) {
   await releaseImages(images, id);
 }
 export const setProductActive = (id: string, active: boolean) => updateDoc(doc(db, "products", id), { active });
+/** Admin: only sell this piece inside sets (hidden as a single product). */
+export const setProductSetOnly = (id: string, setOnly: boolean) => updateDoc(doc(db, "products", id), { setOnly });
 
 export const setColorQuantity = (productId: string, colorId: string, quantity: number) => {
   const p = productsCol.get().items.find((x) => x.id === productId);
@@ -295,7 +297,7 @@ export const useCartDetails = () => {
     const items = lines.flatMap((l) => {
       const product = products.find((p) => p.id === l.productId);
       const color = product?.colors.find((c) => c.id === l.colorId);
-      if (!product || !color) return [];
+      if (!product || !color || product.setOnly) return [];
       return [{ ...l, product, color, readyNow: color.quantity >= l.qty, lineTotal: product.price * l.qty }];
     });
     return {
@@ -317,7 +319,7 @@ export async function placeOrder(customer: Customer): Promise<Order> {
   const items: OrderItem[] = readCart().flatMap((l) => {
     const p = products.find((x) => x.id === l.productId);
     const col = p?.colors.find((x) => x.id === l.colorId);
-    if (!p || !col) return [];
+    if (!p || !col || p.setOnly) return [];
     const parts = p.bundle?.length ? bundleParts(p, col.id, products) : undefined;
     return [{
       productId: p.id, colorId: col.id, name: p.name, colorName: col.name, colorHex: col.hex,

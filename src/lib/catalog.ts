@@ -44,6 +44,8 @@ export type Product = {
   size?: Size;
   /** Set when this product is a bundle of other products — its colours & stock come from them. */
   bundle?: BundlePiece[];
+  /** Piece that is only sold inside sets — never listed or sold on its own. */
+  setOnly?: boolean;
   material: string;
   images: string[];
   colors: ColorVariant[];
@@ -151,6 +153,8 @@ export function formatSize(s?: Size): string {
 
 // ——— Bundles (sets): colours & stock come from the pieces
 export const isBundle = (p: Product) => !!p.bundle?.length;
+/** Shown and sold on its own in the shop (not hidden, not a set-only piece). */
+export const isListed = (p: Product) => p.active && !p.setOnly;
 const colorKey = (name: string) => name.trim().toLowerCase();
 
 /**

@@ -9,7 +9,7 @@ import { QtyStepper } from "./QtyStepper";
 import { StockPill } from "./StatusBadge";
 import { SmartImage } from "@/components/SmartImage";
 import { bundleLabel, categories, formatPrice, getCategory, isBundle, isReadyNow, totalStock } from "@/lib/catalog";
-import { setColorQuantity, setProductActive, useProducts } from "@/lib/store";
+import { setColorQuantity, setProductActive, setProductSetOnly, useProducts } from "@/lib/store";
 
 export function ProductsAdmin() {
   const products = useProducts();
@@ -26,6 +26,7 @@ export function ProductsAdmin() {
         if (stock === "ready" && !isReadyNow(p)) return false;
         if (stock === "out" && isReadyNow(p)) return false;
         if (stock === "hidden" && p.active) return false;
+        if (stock === "set-only" && !p.setOnly) return false;
         return true;
       }),
     [products, q, cat, stock],
@@ -63,6 +64,7 @@ export function ProductsAdmin() {
             <option value="ready">Ready now</option>
             <option value="out">Out of stock</option>
             <option value="hidden">Hidden from site</option>
+            <option value="set-only">Only sold in sets</option>
           </select>
         </div>
 
@@ -75,6 +77,7 @@ export function ProductsAdmin() {
                 <th className="px-4 py-2.5 font-normal">Price</th>
                 <th className="px-4 py-2.5 font-normal">Stock</th>
                 <th className="px-4 py-2.5 font-normal">On site</th>
+                <th className="px-4 py-2.5 font-normal" title="Hidden as a single product — only sold inside sets">Sets only</th>
                 <th className="px-4 py-2.5" />
               </tr>
             </thead>
@@ -93,6 +96,7 @@ export function ProductsAdmin() {
                             <p className="font-medium hover:underline">
                               {p.name}
                               {isBundle(p) && <span className="ml-2 rounded bg-ink px-1.5 py-0.5 align-middle text-[10px] font-normal text-ivory">{bundleLabel(p)}</span>}
+                              {p.setOnly && <span className="ml-2 rounded border border-sand px-1.5 py-0.5 align-middle text-[10px] font-normal text-stone">Sets only</span>}
                             </p>
                             <div className="mt-1 flex gap-1">
                               {p.colors.map((c) => (
@@ -118,6 +122,17 @@ export function ProductsAdmin() {
                           <span className="absolute left-0.5 size-4 rounded-full bg-white shadow transition peer-checked:translate-x-4" />
                         </label>
                       </td>
+                      <td className="px-4 py-3">
+                        {isBundle(p) ? (
+                          <span className="text-xs text-stone">—</span>
+                        ) : (
+                          <label className="relative inline-flex cursor-pointer items-center">
+                            <input type="checkbox" className="peer sr-only" checked={!!p.setOnly} onChange={(e) => setProductSetOnly(p.id, e.target.checked)} aria-label={`Only sell ${p.name} in sets`} />
+                            <span className="h-5 w-9 rounded-full bg-sand transition peer-checked:bg-ink" />
+                            <span className="absolute left-0.5 size-4 rounded-full bg-white shadow transition peer-checked:translate-x-4" />
+                          </label>
+                        )}
+                      </td>
                       <td className="px-4 py-3 text-right">
                         <Link href={`/admin/products/edit?id=${encodeURIComponent(p.id)}`} className="inline-flex items-center gap-1.5 rounded-md border border-sand px-2.5 py-1.5 text-xs hover:border-ink">
                           <Pencil className="size-3.5" /> Edit
@@ -126,7 +141,7 @@ export function ProductsAdmin() {
                     </tr>
                     {open && (
                       <tr className="bg-linen/30">
-                        <td colSpan={6} className="px-4 pb-4">
+                        <td colSpan={7} className="px-4 pb-4">
                           <div className="flex flex-wrap gap-3">
                             {p.colors.map((c) => (
                               <div key={c.id} className="flex items-center gap-3 rounded-lg border border-sand bg-white px-3 py-2">
@@ -151,7 +166,7 @@ export function ProductsAdmin() {
               })}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-12 text-center text-stone">No products found.</td>
+                  <td colSpan={7} className="px-4 py-12 text-center text-stone">No products found.</td>
                 </tr>
               )}
             </tbody>

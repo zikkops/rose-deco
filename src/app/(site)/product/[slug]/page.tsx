@@ -5,7 +5,7 @@ import { getProductMetaList } from "@/lib/server/products";
 // Products that exist at build time are prerendered; products added later render on demand.
 // Cache Components needs at least one param, hence the placeholder for an empty catalogue.
 export async function generateStaticParams() {
-  const products = (await getProductMetaList()).filter((p) => p.active);
+  const products = (await getProductMetaList()).filter((p) => p.active && !p.setOnly);
   return products.length ? products.map((p) => ({ slug: p.slug })) : [{ slug: "__placeholder__" }];
 }
 

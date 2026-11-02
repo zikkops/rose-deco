@@ -73,6 +73,7 @@ function EditorForm({ initial, existing }: { initial?: Product; existing: Produc
   const [active, setActive] = useState(initial?.active ?? true);
   const [featured, setFeatured] = useState(initial?.featured ?? false);
   const [isNewTag, setIsNewTag] = useState(initial?.isNew ?? true);
+  const [setOnly, setSetOnly] = useState(initial?.setOnly ?? false);
   const [urlInput, setUrlInput] = useState("");
   const [busy, setBusy] = useState(false); // photo upload in progress
   // Photos being uploaded: local preview + progress (0–1), shown as loading tiles
@@ -83,7 +84,7 @@ function EditorForm({ initial, existing }: { initial?: Product; existing: Produc
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   // Unsaved-changes tracking: compare the form with what was last saved
-  const snapshot = JSON.stringify({ name, category, price, description, details, dimensions, size, isSet, pieces, material, images, colors, active, featured, isNewTag });
+  const snapshot = JSON.stringify({ name, category, price, description, details, dimensions, size, isSet, pieces, material, images, colors, active, featured, isNewTag, setOnly });
   const [savedSnapshot, setSavedSnapshot] = useState(snapshot);
   const dirty = snapshot !== savedSnapshot;
 
@@ -149,7 +150,11 @@ function EditorForm({ initial, existing }: { initial?: Product; existing: Produc
   // Sets: the single products that can go in one, and the colours they share
   const singles = existing.filter((p) => !isBundle(p) && p.id !== initial?.id);
   const setColorList = isSet ? bundleColors({ bundle: pieces, colors }, existing) : [];
-  const separatePrice = pieces.reduce((s, b) => s + (singles.find((p) => p.id === b.productId)?.price ?? 0) * b.qty, 0);
+  // Only meaningful when every piece is also sold on its own
+  const pieceProducts = pieces.map((b) => ({ b, p: singles.find((p) => p.id === b.productId) }));
+  const separatePrice = pieceProducts.every((x) => x.p && !x.p.setOnly)
+    ? pieceProducts.reduce((s, x) => s + (x.p?.price ?? 0) * x.b.qty, 0)
+    : 0;
   const usedInSets = initial ? existing.filter((p) => p.bundle?.some((b) => b.productId === initial.id)) : [];
 
   const sizeValue = (v: string) => {
@@ -166,7 +171,9 @@ function EditorForm({ initial, existing }: { initial?: Product; existing: Produc
     setError("");
     const priceNum = Number(price);
     if (!name.trim()) return setError("Please add a product name.");
-    if (!Number.isFinite(priceNum) || priceNum <= 0) return setError("Please add a valid price.");
+    // Set-only pieces are never sold alone, so their price is optional
+    const pieceOnly = setOnly && !isSet;
+    if (!Number.isFinite(priceNum) || priceNum < 0 || (priceNum === 0 && !pieceOnly)) return setError("Please add a valid price.");
     const photo = (src?: string) => (src && images.includes(src) ? src : undefined);
     const cleanPieces = pieces.filter((b) => singles.some((p) => p.id === b.productId)).map((b) => ({ ...b, qty: Math.max(1, b.qty) }));
     let cleanColors: ColorVariant[];
@@ -206,6 +213,7 @@ function EditorForm({ initial, existing }: { initial?: Product; existing: Produc
       colors: cleanColors,
       featured,
       isNew: isNewTag,
+      setOnly: pieceOnly || undefined,
       active,
       createdAt: initial?.createdAt ?? timestamp(),
     };
@@ -241,7 +249,7 @@ function EditorForm({ initial, existing }: { initial?: Product; existing: Produc
           </div>
         </div>
         <div className="flex gap-2">
-          {!isNew && (
+          {!isNew && !initial.setOnly && (
             <Link href={`/product/${initial.slug}`} target="_blank" className="flex items-center gap-1.5 rounded-md border border-sand bg-white px-4 py-2 text-sm hover:border-ink">
               <ExternalLink className="size-3.5" /> View on site
             </Link>
@@ -521,6 +529,14 @@ function EditorForm({ initial, existing }: { initial?: Product; existing: Produc
           <section className="card-admin space-y-3 p-5">
             <h2 className="font-medium">Visibility</h2>
             <Toggle label="Show on website" checked={active} onChange={setActive} />
+            {!isSet && (
+              <div>
+                <Toggle label="Only sold in sets" checked={setOnly} onChange={setSetOnly} />
+                <p className="mt-1 text-xs text-stone">
+                  Hidden as a single product — it can only be bought as part of a set. Its stock still counts for the sets it is in.
+                </p>
+              </div>
+            )}
             <Toggle label="Feature on home page" checked={featured} onChange={setFeatured} />
             <Toggle label="Show “New” tag" checked={isNewTag} onChange={setIsNewTag} />
           </section>
@@ -655,7 +671,9 @@ function PieceSearch({ products, onPick }: { products: Product[]; onPick: (p: Pr
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate">{p.name}</span>
-                  <span className="block text-xs text-stone">{getCategory(p.category)?.name} · {formatPrice(p.price)}</span>
+                  <span className="block text-xs text-stone">
+                    {getCategory(p.category)?.name} · {p.setOnly ? "Only sold in sets" : formatPrice(p.price)}
+                  </span>
                 </span>
                 <Plus className="size-4 shrink-0 text-stone" />
               </button>
