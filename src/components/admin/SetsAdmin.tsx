@@ -21,7 +21,7 @@ export function SetsAdmin() {
   return (
     <>
       <PageHeader
-        title="Sets"
+        title="Sets / Bundles"
         subtitle={`${sets.length} ${sets.length === 1 ? "set" : "sets"} · made from your products`}
         actions={
           <Link href="/admin/sets/edit" className="flex items-center gap-2 rounded-md bg-ink px-4 py-2 text-sm text-ivory hover:bg-accent-dark">
