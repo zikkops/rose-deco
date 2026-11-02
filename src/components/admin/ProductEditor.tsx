@@ -26,27 +26,32 @@ import { deleteProduct, releaseImages, saveProduct, uid, useProductsState } from
 
 const timestamp = () => Date.now();
 
-export function ProductEditor() {
+/** Editor for a product, or for a set (`kind="set"`) — sets live on their own admin page. */
+export function ProductEditor({ kind = "product" }: { kind?: "product" | "set" }) {
   const id = useSearchParams().get("id");
   const { items: products, loaded } = useProductsState();
   const product = id ? products.find((p) => p.id === id) : undefined;
+  // An existing item decides for itself, so old links to either editor keep working
+  const isSet = product ? isBundle(product) : kind === "set";
 
   if (id && !product) {
     if (!loaded) return <div className="h-96 animate-pulse rounded-xl bg-linen" />;
     return (
       <div className="card-admin p-10 text-center">
-        <p className="font-serif text-2xl">Product not found</p>
-        <Link href="/admin/products" className="mt-4 inline-block text-sm underline">Back to products</Link>
+        <p className="font-serif text-2xl">{kind === "set" ? "Set" : "Product"} not found</p>
+        <Link href={kind === "set" ? "/admin/sets" : "/admin/products"} className="mt-4 inline-block text-sm underline">Back</Link>
       </div>
     );
   }
   // Remount the form when switching products so state re-initialises.
-  return <EditorForm key={product?.id ?? "new"} initial={product} existing={products} />;
+  return <EditorForm key={product?.id ?? "new"} initial={product} existing={products} isSet={isSet} />;
 }
 
-function EditorForm({ initial, existing }: { initial?: Product; existing: Product[] }) {
+function EditorForm({ initial, existing, isSet }: { initial?: Product; existing: Product[]; isSet: boolean }) {
   const router = useRouter();
   const isNew = !initial;
+  const base = isSet ? "/admin/sets" : "/admin/products";
+  const noun = isSet ? "set" : "product";
   const [name, setName] = useState(initial?.name ?? "");
   const [category, setCategory] = useState(initial?.category ?? categories[0].slug);
   const [price, setPrice] = useState(initial ? String(initial.price) : "");
@@ -65,7 +70,6 @@ function EditorForm({ initial, existing }: { initial?: Product; existing: Produc
       diameter: str(s?.diameter),
     };
   });
-  const [isSet, setIsSet] = useState(!!initial && isBundle(initial));
   const [pieces, setPieces] = useState<BundlePiece[]>(initial?.bundle ?? []);
   const [material, setMaterial] = useState(initial?.material ?? "");
   const [images, setImages] = useState<string[]>(initial?.images ?? []);
@@ -84,7 +88,7 @@ function EditorForm({ initial, existing }: { initial?: Product; existing: Produc
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   // Unsaved-changes tracking: compare the form with what was last saved
-  const snapshot = JSON.stringify({ name, category, price, description, details, dimensions, size, isSet, pieces, material, images, colors, active, featured, isNewTag, setOnly });
+  const snapshot = JSON.stringify({ name, category, price, description, details, dimensions, size, pieces, material, images, colors, active, featured, isNewTag, setOnly });
   const [savedSnapshot, setSavedSnapshot] = useState(snapshot);
   const dirty = snapshot !== savedSnapshot;
 
@@ -170,7 +174,7 @@ function EditorForm({ initial, existing }: { initial?: Product; existing: Produc
     e.preventDefault();
     setError("");
     const priceNum = Number(price);
-    if (!name.trim()) return setError("Please add a product name.");
+    if (!name.trim()) return setError(`Please add a ${noun} name.`);
     // Set-only pieces are never sold alone, so their price is optional
     const pieceOnly = setOnly && !isSet;
     if (!Number.isFinite(priceNum) || priceNum < 0 || (priceNum === 0 && !pieceOnly)) return setError("Please add a valid price.");
@@ -232,7 +236,7 @@ function EditorForm({ initial, existing }: { initial?: Product; existing: Produc
       setSaving(false);
     }
     setSavedSnapshot(snapshot);
-    if (isNew) router.replace(`/admin/products/edit?id=${encodeURIComponent(product.id)}`);
+    if (isNew) router.replace(`${base}/edit?id=${encodeURIComponent(product.id)}`);
     flash("Saved — live on the website");
   };
 
@@ -240,12 +244,14 @@ function EditorForm({ initial, existing }: { initial?: Product; existing: Produc
     <form onSubmit={save} className="pb-28">
       <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div className="flex items-center gap-3">
-          <Link href="/admin/products" className="rounded-md border border-sand bg-white p-2 hover:border-ink" aria-label="Back to products">
+          <Link href={base} className="rounded-md border border-sand bg-white p-2 hover:border-ink" aria-label={`Back to ${noun}s`}>
             <ArrowLeft className="size-4" />
           </Link>
           <div>
-            <h1 className="font-serif text-3xl">{isNew ? "New product" : initial.name}</h1>
-            <p className="text-sm text-stone">{isNew ? "Add a new item to the shop" : `/product/${initial.slug}`}</p>
+            <h1 className="font-serif text-3xl">{isNew ? `New ${noun}` : initial.name}</h1>
+            <p className="text-sm text-stone">
+              {isNew ? (isSet ? "Combine products you already added into a set" : "Add a new item to the shop") : `/product/${initial.slug}`}
+            </p>
           </div>
         </div>
         <div className="flex gap-2">
@@ -264,8 +270,8 @@ function EditorForm({ initial, existing }: { initial?: Product; existing: Produc
           <section className="card-admin space-y-4 p-5">
             <h2 className="font-medium">Details</h2>
             <div>
-              <label className="label-admin" htmlFor="name">Product name *</label>
-              <input id="name" className="input-admin" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Jute Pouf" />
+              <label className="label-admin" htmlFor="name">{isSet ? "Set name" : "Product name"} *</label>
+              <input id="name" className="input-admin" value={name} onChange={(e) => setName(e.target.value)} placeholder={isSet ? "e.g. Lune Side Tables — Pair" : "e.g. Jute Pouf"} />
             </div>
             <div>
               <label className="label-admin" htmlFor="desc">Description</label>
@@ -280,6 +286,47 @@ function EditorForm({ initial, existing }: { initial?: Product; existing: Produc
               <input id="material" className="input-admin" value={material} onChange={(e) => setMaterial(e.target.value)} placeholder="Wood, Ceramic, Velvet…" />
             </div>
           </section>
+
+          {isSet && (
+            <section className="card-admin space-y-4 p-5">
+              <div>
+                <h2 className="font-medium">Pieces in this set</h2>
+                <p className="text-xs text-stone">
+                  Search your products and add the pieces, e.g. 2 × a side table for a pair. The set&apos;s stock comes from these products.
+                </p>
+              </div>
+              <div className="space-y-2">
+                {pieces.map((b, i) => {
+                  const p = singles.find((x) => x.id === b.productId);
+                  return (
+                    <div key={b.productId + i} className="flex items-center gap-2 rounded-lg border border-sand/70 p-2">
+                      <div className="relative size-10 shrink-0 overflow-hidden rounded-md bg-linen">
+                        {p?.images[0] && <SmartImage src={p.images[0]} alt="" fill sizes="40px" className="object-cover" />}
+                      </div>
+                      <div className="min-w-0 flex-1 text-sm">
+                        <p className="truncate">{p?.name ?? "Product no longer exists"}</p>
+                        {p && <p className="text-xs text-stone">{formatPrice(p.price)} each</p>}
+                      </div>
+                      <QtyStepper value={b.qty} onChange={(v) => setPieces(pieces.map((x, j) => (j === i ? { ...x, qty: Math.max(1, v) } : x)))} label={`${p?.name ?? "piece"} count`} />
+                      <button type="button" onClick={() => setPieces(pieces.filter((_, j) => j !== i))} className="p-2 text-stone hover:text-danger" aria-label="Remove piece">
+                        <Trash2 className="size-4" />
+                      </button>
+                    </div>
+                  );
+                })}
+                <PieceSearch
+                  products={singles.filter((p) => !pieces.some((b) => b.productId === p.id))}
+                  onPick={(p) => setPieces([...pieces, { productId: p.id, qty: pieces.length ? 1 : 2 }])}
+                />
+                {separatePrice > 0 && (
+                  <p className="text-xs text-stone">
+                    Bought separately: {formatPrice(separatePrice)}
+                    {Number(price) > 0 && Number(price) < separatePrice && <> · customers save {formatPrice(separatePrice - Number(price))}</>}
+                  </p>
+                )}
+              </div>
+            </section>
+          )}
 
           <section className="card-admin space-y-4 p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -324,47 +371,6 @@ function EditorForm({ initial, existing }: { initial?: Product; existing: Produc
             </p>
           </section>
 
-          <section className="card-admin space-y-4 p-5">
-            <div>
-              <h2 className="font-medium">Set / bundle</h2>
-              <p className="text-xs text-stone">
-                Sell several pieces together, e.g. two side tables as a pair. The set shows in its category next to the single pieces, and its stock comes from them.
-              </p>
-            </div>
-            <Toggle label="This product is a set of other products" checked={isSet} onChange={setIsSet} />
-            {isSet && (
-              <div className="space-y-2">
-                {pieces.map((b, i) => {
-                  const p = singles.find((x) => x.id === b.productId);
-                  return (
-                    <div key={b.productId + i} className="flex items-center gap-2 rounded-lg border border-sand/70 p-2">
-                      <div className="relative size-10 shrink-0 overflow-hidden rounded-md bg-linen">
-                        {p?.images[0] && <SmartImage src={p.images[0]} alt="" fill sizes="40px" className="object-cover" />}
-                      </div>
-                      <div className="min-w-0 flex-1 text-sm">
-                        <p className="truncate">{p?.name ?? "Product no longer exists"}</p>
-                        {p && <p className="text-xs text-stone">{formatPrice(p.price)} each</p>}
-                      </div>
-                      <QtyStepper value={b.qty} onChange={(v) => setPieces(pieces.map((x, j) => (j === i ? { ...x, qty: Math.max(1, v) } : x)))} label={`${p?.name ?? "piece"} count`} />
-                      <button type="button" onClick={() => setPieces(pieces.filter((_, j) => j !== i))} className="p-2 text-stone hover:text-danger" aria-label="Remove piece">
-                        <Trash2 className="size-4" />
-                      </button>
-                    </div>
-                  );
-                })}
-                <PieceSearch
-                  products={singles.filter((p) => !pieces.some((b) => b.productId === p.id))}
-                  onPick={(p) => setPieces([...pieces, { productId: p.id, qty: pieces.length ? 1 : 2 }])}
-                />
-                {separatePrice > 0 && (
-                  <p className="text-xs text-stone">
-                    Bought separately: {formatPrice(separatePrice)}
-                    {Number(price) > 0 && Number(price) < separatePrice && <> · customers save {formatPrice(separatePrice - Number(price))}</>}
-                  </p>
-                )}
-              </div>
-            )}
-          </section>
 
           <section className="card-admin p-5">
             <div className="mb-4 flex items-center justify-between">
@@ -543,7 +549,7 @@ function EditorForm({ initial, existing }: { initial?: Product; existing: Produc
 
           {!isNew && (
             <section className="card-admin p-5">
-              <h2 className="font-medium">Delete product</h2>
+              <h2 className="font-medium">Delete {noun}</h2>
               <p className="mt-1 text-xs text-stone">Removes it from the site and deletes its photos from image hosting (unless another product uses them). Tip: turn off “Show on website” to hide it temporarily instead.</p>
               {usedInSets.length > 0 && (
                 <p className="mt-2 text-xs text-warning">
@@ -557,7 +563,7 @@ function EditorForm({ initial, existing }: { initial?: Product; existing: Produc
                     onClick={async () => {
                       try {
                         await deleteProduct(initial.id);
-                        router.push("/admin/products");
+                        router.push(base);
                       } catch {
                         setError("Could not delete the product. Please try again.");
                       }
@@ -570,7 +576,7 @@ function EditorForm({ initial, existing }: { initial?: Product; existing: Produc
                 </div>
               ) : (
                 <button type="button" onClick={() => setConfirmDelete(true)} className="mt-3 rounded-md border border-danger/40 px-3 py-2 text-sm text-danger hover:bg-danger/5">
-                  Delete product
+                  Delete {noun}
                 </button>
               )}
             </section>
@@ -587,7 +593,7 @@ function EditorForm({ initial, existing }: { initial?: Product; existing: Produc
             ) : dirty || isNew ? (
               <p className="flex items-center gap-2 font-medium text-warning">
                 <span className="size-2 shrink-0 animate-pulse rounded-full bg-warning" />
-                {isNew ? "New product — not saved yet" : "Unsaved changes"}
+                {isNew ? `New ${noun} — not saved yet` : "Unsaved changes"}
               </p>
             ) : (
               <p className="flex items-center gap-2 text-stone">
@@ -596,15 +602,15 @@ function EditorForm({ initial, existing }: { initial?: Product; existing: Produc
             )}
           </div>
           <div className="flex shrink-0 gap-2">
-            <Link href="/admin/products" className="hidden rounded-md border border-sand px-4 py-2.5 text-sm hover:border-ink sm:block">
-              Back to products
+            <Link href={base} className="hidden rounded-md border border-sand px-4 py-2.5 text-sm hover:border-ink sm:block">
+              Back to {noun}s
             </Link>
             <button
               type="submit"
               disabled={saving || busy || (!dirty && !isNew)}
               className="rounded-md bg-ink px-6 py-2.5 text-sm font-medium text-ivory hover:bg-accent-dark disabled:opacity-40"
             >
-              {saving ? "Saving…" : busy ? "Uploading…" : isNew ? "Create product" : "Save changes"}
+              {saving ? "Saving…" : busy ? "Uploading…" : isNew ? `Create ${noun}` : "Save changes"}
             </button>
           </div>
         </div>

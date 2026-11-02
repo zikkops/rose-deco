@@ -8,11 +8,13 @@ import { EmptyCatalogBanner } from "./EmptyCatalogBanner";
 import { QtyStepper } from "./QtyStepper";
 import { StockPill } from "./StatusBadge";
 import { SmartImage } from "@/components/SmartImage";
-import { bundleLabel, categories, formatPrice, getCategory, isBundle, isReadyNow, totalStock } from "@/lib/catalog";
+import { categories, formatPrice, getCategory, isBundle, isReadyNow, totalStock } from "@/lib/catalog";
 import { setColorQuantity, setProductActive, setProductSetOnly, useProducts } from "@/lib/store";
 
 export function ProductsAdmin() {
-  const products = useProducts();
+  // Sets have their own page
+  const all = useProducts();
+  const products = useMemo(() => all.filter((p) => !isBundle(p)), [all]);
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("all");
   const [stock, setStock] = useState("all");
@@ -95,7 +97,6 @@ export function ProductsAdmin() {
                           <div>
                             <p className="font-medium hover:underline">
                               {p.name}
-                              {isBundle(p) && <span className="ml-2 rounded bg-ink px-1.5 py-0.5 align-middle text-[10px] font-normal text-ivory">{bundleLabel(p)}</span>}
                               {p.setOnly && <span className="ml-2 rounded border border-sand px-1.5 py-0.5 align-middle text-[10px] font-normal text-stone">Sets only</span>}
                             </p>
                             <div className="mt-1 flex gap-1">
@@ -111,7 +112,7 @@ export function ProductsAdmin() {
                       <td className="px-4 py-3">
                         <button onClick={() => setOpenId(open ? null : p.id)} className="flex items-center gap-2" aria-expanded={open}>
                           <StockPill ready={isReadyNow(p)} />
-                          <span className="text-xs text-stone tabular-nums">{totalStock(p)} {isBundle(p) ? "sets" : "pcs"}</span>
+                          <span className="text-xs text-stone tabular-nums">{totalStock(p)} pcs</span>
                           <ChevronDown className={`size-3.5 text-stone transition-transform ${open ? "rotate-180" : ""}`} />
                         </button>
                       </td>
@@ -123,15 +124,11 @@ export function ProductsAdmin() {
                         </label>
                       </td>
                       <td className="px-4 py-3">
-                        {isBundle(p) ? (
-                          <span className="text-xs text-stone">—</span>
-                        ) : (
-                          <label className="relative inline-flex cursor-pointer items-center">
-                            <input type="checkbox" className="peer sr-only" checked={!!p.setOnly} onChange={(e) => setProductSetOnly(p.id, e.target.checked)} aria-label={`Only sell ${p.name} in sets`} />
-                            <span className="h-5 w-9 rounded-full bg-sand transition peer-checked:bg-ink" />
-                            <span className="absolute left-0.5 size-4 rounded-full bg-white shadow transition peer-checked:translate-x-4" />
-                          </label>
-                        )}
+                        <label className="relative inline-flex cursor-pointer items-center">
+                          <input type="checkbox" className="peer sr-only" checked={!!p.setOnly} onChange={(e) => setProductSetOnly(p.id, e.target.checked)} aria-label={`Only sell ${p.name} in sets`} />
+                          <span className="h-5 w-9 rounded-full bg-sand transition peer-checked:bg-ink" />
+                          <span className="absolute left-0.5 size-4 rounded-full bg-white shadow transition peer-checked:translate-x-4" />
+                        </label>
                       </td>
                       <td className="px-4 py-3 text-right">
                         <Link href={`/admin/products/edit?id=${encodeURIComponent(p.id)}`} className="inline-flex items-center gap-1.5 rounded-md border border-sand px-2.5 py-1.5 text-xs hover:border-ink">
@@ -147,17 +144,11 @@ export function ProductsAdmin() {
                               <div key={c.id} className="flex items-center gap-3 rounded-lg border border-sand bg-white px-3 py-2">
                                 <span className="size-4 rounded-full border border-ink/10" style={{ backgroundColor: c.hex }} />
                                 <span className="text-sm">{c.name}</span>
-                                {isBundle(p) ? (
-                                  <span className="text-xs text-stone tabular-nums">{c.quantity} {c.quantity === 1 ? "set" : "sets"}</span>
-                                ) : (
-                                  <QtyStepper value={c.quantity} onChange={(v) => setColorQuantity(p.id, c.id, v)} label={`${c.name} quantity`} />
-                                )}
+                                <QtyStepper value={c.quantity} onChange={(v) => setColorQuantity(p.id, c.id, v)} label={`${c.name} quantity`} />
                                 <StockPill ready={c.quantity > 0} />
                               </div>
                             ))}
-                            {p.colors.length === 0 && <p className="text-sm text-stone">No colours yet — add them in Edit.</p>}
-                            {isBundle(p) && <p className="w-full text-xs text-stone">A set&apos;s stock comes from its pieces — restock the single products.</p>}
-                          </div>
+                            {p.colors.length === 0 && <p className="text-sm text-stone">No colours yet — add them in Edit.</p>}                          </div>
                         </td>
                       </tr>
                     )}

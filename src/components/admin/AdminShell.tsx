@@ -9,6 +9,7 @@ import {
   LogOut,
   Mail,
   Menu,
+  Layers,
   Package,
   Settings,
   ShoppingCart,
@@ -20,6 +21,7 @@ import { Logo } from "@/components/Logo";
 const links = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
   { href: "/admin/products", label: "Products", icon: Package },
+  { href: "/admin/sets", label: "Sets", icon: Layers },
   { href: "/admin/orders", label: "Orders", icon: ShoppingCart, badge: "orders" as const },
   { href: "/admin/messages", label: "Messages", icon: Mail, badge: "messages" as const },
   { href: "/admin/settings", label: "Settings", icon: Settings },

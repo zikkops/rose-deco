@@ -31,7 +31,7 @@ Each product colour has a quantity. Quantity > 0 → **Ready now**. Quantity 0 �
 
 - **Colour photos:** each colour can point at one of the product's photos (`ColorVariant.image`). Choosing the colour on the product page shows that photo; the bag, checkout and order use it too.
 - **Size:** `Product.size` — width × height × depth, or diameter × height for round pieces, in cm or m (`formatSize`). `dimensions` holds optional extra size notes.
-- **Sets / bundles:** a product with `bundle: [{ productId, qty }]` (e.g. 2 × a side table) is sold as one item in its own category, next to the singles. Its colours are the colour names all pieces share, and its stock is how many full sets the pieces' stock makes (`bundleColors` in `src/lib/catalog.ts`). Orders store the pieces (`OrderItem.parts`), and confirming an order takes the stock from the single products.
+- **Sets / bundles** are managed on their own admin page (`/admin/sets`, `SetsAdmin` + `ProductEditor kind="set"`), built from products that already exist. Pieces switched to "Sets only" (`Product.setOnly`) are hidden as single products and only sold inside sets. Under the hood a set is a product with `bundle: [{ productId, qty }]` (e.g. 2 × a side table) is sold as one item in its own category, next to the singles. Its colours are the colour names all pieces share, and its stock is how many full sets the pieces' stock makes (`bundleColors` in `src/lib/catalog.ts`). Orders store the pieces (`OrderItem.parts`), and confirming an order takes the stock from the single products.
 
 ## Backend
 
