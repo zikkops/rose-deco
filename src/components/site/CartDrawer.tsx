@@ -39,7 +39,7 @@ export function CartDrawer() {
           <>
             <ul className="flex-1 divide-y divide-sand overflow-y-auto px-6">
               {items.map((i) => (
-                <li key={i.productId + i.colorId} className="flex gap-4 py-5">
+                <li key={i.productId + i.colorId + (i.sizeId ?? "")} className="flex gap-4 py-5">
                   <Link href={`/product/${i.product.slug}`} onClick={() => setCartOpen(false)} className="relative size-24 shrink-0 overflow-hidden bg-linen">
                     <SmartImage src={colorImage(i.product, i.color)} alt="" fill sizes="96px" className="object-cover" />
                   </Link>
@@ -51,6 +51,7 @@ export function CartDrawer() {
                     <p className="mt-1 flex items-center gap-1.5 text-xs text-stone">
                       <span className="size-2.5 rounded-full border border-ink/10" style={{ backgroundColor: i.color.hex }} />
                       {i.color.name}
+                      {i.size && <> · {i.size.label}</>}
                     </p>
                     {i.readyNow ? (
                       <p className="mt-1 text-xs text-success">Ready now</p>
@@ -62,15 +63,15 @@ export function CartDrawer() {
                     )}
                     <div className="mt-3 flex items-center justify-between">
                       <div className="flex items-center border border-sand">
-                        <button className="px-2.5 py-1.5" onClick={() => setCartQty(i.productId, i.colorId, i.qty - 1)} aria-label="Decrease">
+                        <button className="px-2.5 py-1.5" onClick={() => setCartQty(i.productId, i.colorId, i.qty - 1, i.sizeId)} aria-label="Decrease">
                           <Minus className="size-3" />
                         </button>
                         <span className="w-7 text-center text-sm">{i.qty}</span>
-                        <button className="px-2.5 py-1.5" onClick={() => setCartQty(i.productId, i.colorId, i.qty + 1)} aria-label="Increase">
+                        <button className="px-2.5 py-1.5" onClick={() => setCartQty(i.productId, i.colorId, i.qty + 1, i.sizeId)} aria-label="Increase">
                           <Plus className="size-3" />
                         </button>
                       </div>
-                      <button onClick={() => setCartQty(i.productId, i.colorId, 0)} className="text-xs text-stone underline underline-offset-4 hover:text-ink">
+                      <button onClick={() => setCartQty(i.productId, i.colorId, 0, i.sizeId)} className="text-xs text-stone underline underline-offset-4 hover:text-ink">
                         Remove
                       </button>
                     </div>

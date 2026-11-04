@@ -18,7 +18,7 @@ import {
   updateDoc,
 } from "firebase/firestore";
 import { auth, db, isAdminEmail } from "./firebase";
-import { bundleParts, colorImage, isListed, resolveProduct, type BundlePart, type Product } from "./catalog";
+import { bundleParts, canBuyAlone, colorImage, findSize, isListed, priceFor, resolveProduct, type BundlePart, type Product } from "./catalog";
 import { deleteHostedImages } from "./image";
 
 type Listener = () => void;
@@ -36,6 +36,9 @@ export type OrderItem = {
   name: string;
   colorName: string;
   colorHex: string;
+  /** Products with several sizes: the one ordered */
+  sizeId?: string;
+  sizeLabel?: string;
   price: number;
   qty: number;
   image: string;
@@ -71,7 +74,9 @@ export type Message = {
   read: boolean;
 };
 
-export type CartLine = { productId: string; colorId: string; qty: number };
+export type CartLine = { productId: string; colorId: string; sizeId?: string; qty: number };
+const sameLine = (l: CartLine, productId: string, colorId: string, sizeId?: string) =>
+  l.productId === productId && l.colorId === colorId && (l.sizeId ?? "") === (sizeId ?? "");
 
 // ——— Small external-store helper
 
@@ -268,18 +273,22 @@ const subscribeCart = (l: Listener) => {
 
 export const useCart = () => useSyncExternalStore(subscribeCart, readCart, () => NO_LINES);
 
-export const addToCart = (productId: string, colorId: string, qty = 1) => {
+export const addToCart = (productId: string, colorId: string, qty = 1, sizeId?: string) => {
   const lines = readCart();
-  const i = lines.findIndex((l) => l.productId === productId && l.colorId === colorId);
-  writeCart(i === -1 ? [...lines, { productId, colorId, qty }] : lines.map((l, j) => (j === i ? { ...l, qty: l.qty + qty } : l)));
+  const i = lines.findIndex((l) => sameLine(l, productId, colorId, sizeId));
+  writeCart(
+    i === -1
+      ? [...lines, { productId, colorId, qty, ...(sizeId ? { sizeId } : {}) }]
+      : lines.map((l, j) => (j === i ? { ...l, qty: l.qty + qty } : l)),
+  );
 };
 
-export const setCartQty = (productId: string, colorId: string, qty: number) => {
+export const setCartQty = (productId: string, colorId: string, qty: number, sizeId?: string) => {
   const lines = readCart();
   writeCart(
     qty <= 0
-      ? lines.filter((l) => !(l.productId === productId && l.colorId === colorId))
-      : lines.map((l) => (l.productId === productId && l.colorId === colorId ? { ...l, qty } : l)),
+      ? lines.filter((l) => !sameLine(l, productId, colorId, sizeId))
+      : lines.map((l) => (sameLine(l, productId, colorId, sizeId) ? { ...l, qty } : l)),
   );
 };
 
@@ -297,8 +306,10 @@ export const useCartDetails = () => {
     const items = lines.flatMap((l) => {
       const product = products.find((p) => p.id === l.productId);
       const color = product?.colors.find((c) => c.id === l.colorId);
-      if (!product || !color || product.setOnly) return [];
-      return [{ ...l, product, color, readyNow: color.quantity >= l.qty, lineTotal: product.price * l.qty }];
+      if (!product || !color || !canBuyAlone(product)) return [];
+      const size = findSize(product, l.sizeId);
+      const price = priceFor(product, l.sizeId);
+      return [{ ...l, product, color, size, price, readyNow: color.quantity >= l.qty, lineTotal: price * l.qty }];
     });
     return {
       items,
@@ -319,11 +330,13 @@ export async function placeOrder(customer: Customer): Promise<Order> {
   const items: OrderItem[] = readCart().flatMap((l) => {
     const p = products.find((x) => x.id === l.productId);
     const col = p?.colors.find((x) => x.id === l.colorId);
-    if (!p || !col || p.setOnly) return [];
+    if (!p || !col || !canBuyAlone(p)) return [];
     const parts = p.bundle?.length ? bundleParts(p, col.id, products) : undefined;
+    const size = findSize(p, l.sizeId);
     return [{
       productId: p.id, colorId: col.id, name: p.name, colorName: col.name, colorHex: col.hex,
-      price: p.price, qty: l.qty, image: colorImage(p, col) ?? "", readyNow: col.quantity >= l.qty,
+      ...(size ? { sizeId: size.id, sizeLabel: size.label } : {}),
+      price: priceFor(p, l.sizeId), qty: l.qty, image: colorImage(p, col) ?? "", readyNow: col.quantity >= l.qty,
       ...(parts?.length ? { parts } : {}),
     }];
   });

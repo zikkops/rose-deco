@@ -87,7 +87,7 @@ export function Checkout() {
           <p className="text-xs tracking-[0.2em] uppercase">Order summary</p>
           <ul className="mt-4 divide-y divide-sand">
             {items.map((i) => (
-              <li key={i.productId + i.colorId} className="flex gap-4 py-4">
+              <li key={i.productId + i.colorId + (i.sizeId ?? "")} className="flex gap-4 py-4">
                 <div className="relative size-16 shrink-0 overflow-hidden bg-linen">
                   <SmartImage src={colorImage(i.product, i.color)} alt="" fill sizes="64px" className="object-cover" />
                 </div>
@@ -96,7 +96,7 @@ export function Checkout() {
                     <p className="font-serif text-lg leading-tight">{i.product.name}</p>
                     <p className="whitespace-nowrap">{formatPrice(i.lineTotal)}</p>
                   </div>
-                  <p className="text-xs text-stone">{i.color.name} · Qty {i.qty}</p>
+                  <p className="text-xs text-stone">{i.color.name}{i.size && <> · {i.size.label}</>} · Qty {i.qty}</p>
                   {i.readyNow ? (
                     <p className="mt-1 text-xs text-success">Ready now</p>
                   ) : (

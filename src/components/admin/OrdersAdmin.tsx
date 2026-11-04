@@ -133,10 +133,10 @@ export function OrdersAdmin() {
                           <p className="font-medium">{i.name}</p>
                           <p className="flex items-center gap-1.5 text-xs text-stone">
                             <span className="size-2.5 rounded-full border border-ink/10" style={{ backgroundColor: i.colorHex }} />
-                            {i.colorName} · Qty {i.qty}
+                            {i.colorName}{i.sizeLabel && <> · {i.sizeLabel}</>} · Qty {i.qty}
                           </p>
                           {i.parts?.length ? (
-                            <p className="text-xs text-stone">Set of {i.parts.map((p) => `${p.qty} × ${p.name}`).join(" + ")}</p>
+                            <p className="text-xs text-stone">Set of {i.parts.map((p) => `${p.qty} × ${p.name}${p.sizeLabel ? ` (${p.sizeLabel})` : ""}`).join(" + ")}</p>
                           ) : null}
                           {!i.readyNow && (
                             <p className="mt-0.5 flex items-center gap-1 text-xs text-warning"><Clock className="size-3" /> Out of stock when ordered — ~2 weeks</p>

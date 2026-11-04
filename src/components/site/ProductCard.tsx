@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { SmartImage } from "@/components/SmartImage";
 import { StockTag } from "./StockTag";
-import { bundleLabel, colorImage, formatPrice, getCategory, isBundle, isReadyNow, type Product } from "@/lib/catalog";
+import { bundleLabel, colorImage, formatPrice, getCategory, hasPriceRange, isBundle, isReadyNow, type Product } from "@/lib/catalog";
 
 export function ProductCard({ product }: { product: Product }) {
   // Hovering a colour swatch shows that colour's photo
@@ -46,7 +46,7 @@ export function ProductCard({ product }: { product: Product }) {
           <h3 className="font-serif text-lg leading-tight sm:text-xl">{product.name}</h3>
           <p className="mt-1 text-xs text-stone">{getCategory(product.category)?.name}</p>
         </div>
-        <p className="text-sm whitespace-nowrap">{formatPrice(product.price)}</p>
+        <p className="text-sm whitespace-nowrap">{hasPriceRange(product) && "From "}{formatPrice(product.price)}</p>
       </div>
       {product.colors.length > 0 && (
         <div className="mt-2 flex gap-1.5" onMouseLeave={() => setHoverImage(null)}>

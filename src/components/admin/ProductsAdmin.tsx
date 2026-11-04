@@ -8,7 +8,7 @@ import { EmptyCatalogBanner } from "./EmptyCatalogBanner";
 import { QtyStepper } from "./QtyStepper";
 import { StockPill } from "./StatusBadge";
 import { SmartImage } from "@/components/SmartImage";
-import { categories, formatPrice, getCategory, isBundle, isReadyNow, totalStock } from "@/lib/catalog";
+import { categories, formatPrice, getCategory, hasPriceRange, isBundle, productSizes, isReadyNow, totalStock } from "@/lib/catalog";
 import { setColorQuantity, setProductActive, setProductSetOnly, useProducts } from "@/lib/store";
 
 export function ProductsAdmin() {
@@ -108,7 +108,10 @@ export function ProductsAdmin() {
                         </Link>
                       </td>
                       <td className="px-4 py-3 text-taupe">{getCategory(p.category)?.name ?? p.category}</td>
-                      <td className="px-4 py-3 tabular-nums">{formatPrice(p.price)}</td>
+                      <td className="px-4 py-3 tabular-nums">
+                        {hasPriceRange(p) && "From "}{formatPrice(p.price)}
+                        {productSizes(p).length > 0 && <p className="text-xs text-stone">{productSizes(p).map((o) => o.label).join(" · ")}</p>}
+                      </td>
                       <td className="px-4 py-3">
                         <button onClick={() => setOpenId(open ? null : p.id)} className="flex items-center gap-2" aria-expanded={open}>
                           <StockPill ready={isReadyNow(p)} />

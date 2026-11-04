@@ -14,17 +14,37 @@ import {
   formatSize,
   getCategory,
   isBundle,
+  priceFor,
+  productSizes,
   slugify,
   type BundlePiece,
   type ColorVariant,
   type Product,
   type Size,
+  type SizeOption,
   type SizeUnit,
 } from "@/lib/catalog";
 import { imageUploadReady, uploadProductImage } from "@/lib/image";
 import { deleteProduct, releaseImages, saveProduct, uid, useProductsState } from "@/lib/store";
 
 const timestamp = () => Date.now();
+
+/** Size inputs as typed (strings), before they're turned into numbers. */
+type SizeForm = { round: boolean; unit: SizeUnit; width: string; height: string; depth: string; diameter: string };
+type SizeRow = { id: string; label: string; price: string; form: SizeForm };
+
+const toSizeForm = (s?: Size, unit: SizeUnit = "cm"): SizeForm => {
+  const str = (v?: number) => (v ? String(v) : "");
+  return { round: !!s?.diameter, unit: s?.unit ?? unit, width: str(s?.width), height: str(s?.height), depth: str(s?.depth), diameter: str(s?.diameter) };
+};
+const sizeValue = (v: string) => {
+  const x = Number(v.replace(",", "."));
+  return v.trim() && Number.isFinite(x) && x > 0 ? x : undefined;
+};
+const fromSizeForm = (f: SizeForm): Size =>
+  f.round
+    ? { unit: f.unit, diameter: sizeValue(f.diameter), height: sizeValue(f.height) }
+    : { unit: f.unit, width: sizeValue(f.width), height: sizeValue(f.height), depth: sizeValue(f.depth) };
 
 /** Editor for a product, or for a set (`kind="set"`) — sets live on their own admin page. */
 export function ProductEditor({ kind = "product" }: { kind?: "product" | "set" }) {
@@ -58,18 +78,11 @@ function EditorForm({ initial, existing, isSet }: { initial?: Product; existing:
   const [description, setDescription] = useState(initial?.description ?? "");
   const [details, setDetails] = useState(initial?.details.join("\n") ?? "");
   const [dimensions, setDimensions] = useState(initial?.dimensions ?? "");
-  const [size, setSize] = useState(() => {
-    const s = initial?.size;
-    const str = (v?: number) => (v ? String(v) : "");
-    return {
-      round: !!s?.diameter,
-      unit: (s?.unit ?? "cm") as SizeUnit,
-      width: str(s?.width),
-      height: str(s?.height),
-      depth: str(s?.depth),
-      diameter: str(s?.diameter),
-    };
-  });
+  const [size, setSize] = useState(() => toSizeForm(initial?.size));
+  const [multi, setMulti] = useState(!isSet && productSizes(initial ?? {}).length > 0);
+  const [sizeRows, setSizeRows] = useState<SizeRow[]>(() =>
+    productSizes(initial ?? {}).map((o) => ({ id: o.id, label: o.label, price: String(o.price), form: toSizeForm(o.size) })),
+  );
   const [pieces, setPieces] = useState<BundlePiece[]>(initial?.bundle ?? []);
   const [material, setMaterial] = useState(initial?.material ?? "");
   const [images, setImages] = useState<string[]>(initial?.images ?? []);
@@ -88,7 +101,7 @@ function EditorForm({ initial, existing, isSet }: { initial?: Product; existing:
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   // Unsaved-changes tracking: compare the form with what was last saved
-  const snapshot = JSON.stringify({ name, category, price, description, details, dimensions, size, pieces, material, images, colors, active, featured, isNewTag, setOnly });
+  const snapshot = JSON.stringify({ name, category, price, description, details, dimensions, size, multi, sizeRows, pieces, material, images, colors, active, featured, isNewTag, setOnly });
   const [savedSnapshot, setSavedSnapshot] = useState(snapshot);
   const dirty = snapshot !== savedSnapshot;
 
@@ -156,19 +169,24 @@ function EditorForm({ initial, existing, isSet }: { initial?: Product; existing:
   const setColorList = isSet ? bundleColors({ bundle: pieces, colors }, existing) : [];
   // Only meaningful when every piece is also sold on its own
   const pieceProducts = pieces.map((b) => ({ b, p: singles.find((p) => p.id === b.productId) }));
-  const separatePrice = pieceProducts.every((x) => x.p && !x.p.setOnly)
-    ? pieceProducts.reduce((s, x) => s + (x.p?.price ?? 0) * x.b.qty, 0)
+  const separatePrice = pieceProducts.every((x) => x.p && x.p.price > 0)
+    ? pieceProducts.reduce((s, x) => s + (x.p ? priceFor(x.p, x.b.sizeId) : 0) * x.b.qty, 0)
     : 0;
   const usedInSets = initial ? existing.filter((p) => p.bundle?.some((b) => b.productId === initial.id)) : [];
 
-  const sizeValue = (v: string) => {
-    const x = Number(v.replace(",", "."));
-    return v.trim() && Number.isFinite(x) && x > 0 ? x : undefined;
-  };
-  const sizeOut: Size = size.round
-    ? { unit: size.unit, diameter: sizeValue(size.diameter), height: sizeValue(size.height) }
-    : { unit: size.unit, width: sizeValue(size.width), height: sizeValue(size.height), depth: sizeValue(size.depth) };
+  const sizeOut = fromSizeForm(size);
   const sizeText = formatSize(sizeOut);
+
+  const updateRow = (i: number, patch: Partial<SizeRow>) => setSizeRows((rows) => rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const toggleMulti = (on: boolean) => {
+    setMulti(on);
+    // Start from the current size & price, plus an empty second size
+    if (on && sizeRows.length === 0)
+      setSizeRows([
+        { id: uid(), label: "", price, form: size },
+        { id: uid(), label: "", price: "", form: toSizeForm(undefined, size.unit) },
+      ]);
+  };
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -177,9 +195,29 @@ function EditorForm({ initial, existing, isSet }: { initial?: Product; existing:
     if (!name.trim()) return setError(`Please add a ${noun} name.`);
     // Set-only pieces are never sold alone, so their price is optional
     const pieceOnly = setOnly && !isSet;
-    if (!Number.isFinite(priceNum) || priceNum < 0 || (priceNum === 0 && !pieceOnly)) return setError("Please add a valid price.");
+    const validPrice = (n: number) => Number.isFinite(n) && n >= 0 && (n > 0 || pieceOnly);
+    let sizeOptions: SizeOption[] | undefined;
+    if (multi && !isSet) {
+      if (sizeRows.length === 0) return setError("Add at least one size, or turn off “Comes in several sizes”.");
+      sizeOptions = [];
+      for (const r of sizeRows) {
+        const label = r.label.trim();
+        if (!label) return setError("Give every size a name, e.g. Small or Large.");
+        if (sizeOptions.some((o) => o.label.toLowerCase() === label.toLowerCase())) return setError(`There are two sizes called “${label}”.`);
+        const p = Number(r.price);
+        if (!r.price.trim() || !validPrice(p)) return setError(`Please add a valid price for “${label}”.`);
+        const measured = fromSizeForm(r.form);
+        sizeOptions.push({ id: r.id, label, price: p, ...(formatSize(measured) ? { size: measured } : {}) });
+      }
+    } else if (!validPrice(priceNum)) return setError("Please add a valid price.");
     const photo = (src?: string) => (src && images.includes(src) ? src : undefined);
-    const cleanPieces = pieces.filter((b) => singles.some((p) => p.id === b.productId)).map((b) => ({ ...b, qty: Math.max(1, b.qty) }));
+    const cleanPieces = pieces.flatMap((b) => {
+      const p = singles.find((x) => x.id === b.productId);
+      if (!p) return [];
+      // Keep the chosen size only if the piece still has it
+      const sizeId = productSizes(p).find((o) => o.id === b.sizeId)?.id ?? productSizes(p)[0]?.id;
+      return [{ productId: b.productId, qty: Math.max(1, b.qty), ...(sizeId ? { sizeId } : {}) }];
+    });
     let cleanColors: ColorVariant[];
     if (isSet) {
       if (cleanPieces.length === 0) return setError("Choose the products that make up this set.");
@@ -206,11 +244,12 @@ function EditorForm({ initial, existing, isSet }: { initial?: Product; existing:
       slug,
       name: name.trim(),
       category,
-      price: priceNum,
+      price: sizeOptions ? Math.min(...sizeOptions.map((o) => o.price)) : priceNum,
       description: description.trim(),
       details: details.split("\n").map((d) => d.trim()).filter(Boolean),
       dimensions: dimensions.trim(),
-      size: sizeText ? sizeOut : undefined,
+      size: !sizeOptions && sizeText ? sizeOut : undefined,
+      sizes: sizeOptions,
       bundle: isSet ? cleanPieces : undefined,
       material: material.trim(),
       images,
@@ -305,8 +344,20 @@ function EditorForm({ initial, existing, isSet }: { initial?: Product; existing:
                       </div>
                       <div className="min-w-0 flex-1 text-sm">
                         <p className="truncate">{p?.name ?? "Product no longer exists"}</p>
-                        {p && <p className="text-xs text-stone">{formatPrice(p.price)} each</p>}
+                        {p && <p className="text-xs text-stone">{formatPrice(priceFor(p, b.sizeId))} each</p>}
                       </div>
+                      {p && productSizes(p).length > 0 && (
+                        <select
+                          className="input-admin w-auto py-1.5"
+                          value={b.sizeId ?? productSizes(p)[0].id}
+                          onChange={(e) => setPieces(pieces.map((x, j) => (j === i ? { ...x, sizeId: e.target.value } : x)))}
+                          aria-label={`${p.name} size`}
+                        >
+                          {productSizes(p).map((o) => (
+                            <option key={o.id} value={o.id}>{o.label}</option>
+                          ))}
+                        </select>
+                      )}
                       <QtyStepper value={b.qty} onChange={(v) => setPieces(pieces.map((x, j) => (j === i ? { ...x, qty: Math.max(1, v) } : x)))} label={`${p?.name ?? "piece"} count`} />
                       <button type="button" onClick={() => setPieces(pieces.filter((_, j) => j !== i))} className="p-2 text-stone hover:text-danger" aria-label="Remove piece">
                         <Trash2 className="size-4" />
@@ -316,7 +367,10 @@ function EditorForm({ initial, existing, isSet }: { initial?: Product; existing:
                 })}
                 <PieceSearch
                   products={singles.filter((p) => !pieces.some((b) => b.productId === p.id))}
-                  onPick={(p) => setPieces([...pieces, { productId: p.id, qty: pieces.length ? 1 : 2 }])}
+                  onPick={(p) => {
+                    const sizeId = productSizes(p)[0]?.id;
+                    setPieces([...pieces, { productId: p.id, qty: pieces.length ? 1 : 2, ...(sizeId ? { sizeId } : {}) }]);
+                  }}
                 />
                 {separatePrice > 0 && (
                   <p className="text-xs text-stone">
@@ -329,46 +383,54 @@ function EditorForm({ initial, existing, isSet }: { initial?: Product; existing:
           )}
 
           <section className="card-admin space-y-4 p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="font-medium">Size</h2>
-              <div className="flex gap-2">
-                <select className="input-admin w-auto py-1.5" value={size.round ? "round" : "rect"} onChange={(e) => setSize({ ...size, round: e.target.value === "round" })} aria-label="Shape">
-                  <option value="rect">Width × Height × Depth</option>
-                  <option value="round">Round (diameter)</option>
-                </select>
-                <select className="input-admin w-auto py-1.5" value={size.unit} onChange={(e) => setSize({ ...size, unit: e.target.value as SizeUnit })} aria-label="Unit">
-                  <option value="cm">cm</option>
-                  <option value="m">m</option>
-                </select>
+            <div>
+              <h2 className="font-medium">{multi ? "Sizes" : "Size"}</h2>
+              {multi && <p className="text-xs text-stone">Each size has its own measurements and price. Stock is shared — it&apos;s set per colour below.</p>}
+            </div>
+            {!isSet && <Toggle label="Comes in several sizes" checked={multi} onChange={toggleMulti} />}
+            {multi ? (
+              <div className="space-y-3">
+                {sizeRows.map((r, i) => (
+                  <div key={r.id} className="space-y-3 rounded-lg border border-sand/70 p-3">
+                    <div className="flex items-end gap-2">
+                      <div className="flex-1">
+                        <label className="label-admin" htmlFor={`size-label-${r.id}`}>Size name *</label>
+                        <input id={`size-label-${r.id}`} className="input-admin" value={r.label} onChange={(e) => updateRow(i, { label: e.target.value })} placeholder={i === 0 ? "e.g. Small" : "e.g. Large"} />
+                      </div>
+                      <div className="w-28">
+                        <label className="label-admin" htmlFor={`size-price-${r.id}`}>Price (USD) *</label>
+                        <input id={`size-price-${r.id}`} type="number" min={0} step="1" className="input-admin" value={r.price} onChange={(e) => updateRow(i, { price: e.target.value })} />
+                      </div>
+                      <button type="button" onClick={() => setSizeRows(sizeRows.filter((_, j) => j !== i))} className="p-2.5 text-stone hover:text-danger" aria-label="Remove size">
+                        <Trash2 className="size-4" />
+                      </button>
+                    </div>
+                    <SizeFields id={r.id} value={r.form} onChange={(form) => updateRow(i, { form })} />
+                    <p className="text-xs text-stone">
+                      Shown as: <span className="text-ink">{formatSize(fromSizeForm(r.form)) || "—"}</span>
+                    </p>
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setSizeRows([...sizeRows, { id: uid(), label: "", price: "", form: toSizeForm(undefined, sizeRows.at(-1)?.form.unit) }])}
+                  className="flex items-center gap-1.5 rounded-md border border-sand px-3 py-1.5 text-xs hover:border-ink"
+                >
+                  <Plus className="size-3.5" /> Add size
+                </button>
               </div>
-            </div>
-            <div className="grid grid-cols-3 gap-3">
-              {(size.round
-                ? ([["diameter", "Diameter"], ["height", "Height"]] as const)
-                : ([["width", "Width"], ["height", "Height"], ["depth", "Depth"]] as const)
-              ).map(([key, label]) => (
-                <div key={key}>
-                  <label className="label-admin" htmlFor={`size-${key}`}>{label} ({size.unit})</label>
-                  <input
-                    id={`size-${key}`}
-                    type="number"
-                    min={0}
-                    step="any"
-                    inputMode="decimal"
-                    className="input-admin"
-                    value={size[key]}
-                    onChange={(e) => setSize({ ...size, [key]: e.target.value })}
-                  />
-                </div>
-              ))}
-            </div>
+            ) : (
+              <>
+                <SizeFields id="main" value={size} onChange={setSize} />
+                <p className="text-xs text-stone">
+                  Shown on the website as: <span className="text-ink">{sizeText || "—"}</span>
+                </p>
+              </>
+            )}
             <div>
               <label className="label-admin" htmlFor="dims">Size notes (optional)</label>
               <input id="dims" className="input-admin" value={dimensions} onChange={(e) => setDimensions(e.target.value)} placeholder="e.g. Seat height 45 cm" />
             </div>
-            <p className="text-xs text-stone">
-              Shown on the website as: <span className="text-ink">{sizeText || "—"}</span>
-            </p>
           </section>
 
 
@@ -518,10 +580,14 @@ function EditorForm({ initial, existing, isSet }: { initial?: Product; existing:
         <div className="min-w-0 space-y-4">
           <section className="card-admin space-y-4 p-5">
             <h2 className="font-medium">Pricing &amp; category</h2>
-            <div>
-              <label className="label-admin" htmlFor="price">Price (USD) *</label>
-              <input id="price" type="number" min={0} step="1" className="input-admin" value={price} onChange={(e) => setPrice(e.target.value)} />
-            </div>
+            {multi ? (
+              <p className="text-sm text-stone">Prices are set per size (under Sizes). The shop shows &ldquo;From&rdquo; the lowest one.</p>
+            ) : (
+              <div>
+                <label className="label-admin" htmlFor="price">Price (USD) *</label>
+                <input id="price" type="number" min={0} step="1" className="input-admin" value={price} onChange={(e) => setPrice(e.target.value)} />
+              </div>
+            )}
             <div>
               <label className="label-admin" htmlFor="cat">Category</label>
               <select id="cat" className="input-admin" value={category} onChange={(e) => setCategory(e.target.value)}>
@@ -539,7 +605,7 @@ function EditorForm({ initial, existing, isSet }: { initial?: Product; existing:
               <div>
                 <Toggle label="Only sold in sets" checked={setOnly} onChange={setSetOnly} />
                 <p className="mt-1 text-xs text-stone">
-                  Hidden as a single product — it can only be bought as part of a set. Its stock still counts for the sets it is in.
+                  Not listed as a single product. It shows inside its sets, where customers can still buy one on its own if it has a price — leave the price at 0 to sell it only as part of the set.
                 </p>
               </div>
             )}
@@ -630,6 +696,44 @@ function EditorForm({ initial, existing, isSet }: { initial?: Product; existing:
 
 const MIN_SEARCH = 3;
 const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+
+/** Shape, unit and measurements for one size. */
+function SizeFields({ id, value, onChange }: { id: string; value: SizeForm; onChange: (v: SizeForm) => void }) {
+  return (
+    <div className="space-y-3">
+      <div className="flex gap-2">
+        <select className="input-admin w-auto py-1.5" value={value.round ? "round" : "rect"} onChange={(e) => onChange({ ...value, round: e.target.value === "round" })} aria-label="Shape">
+          <option value="rect">Width × Height × Depth</option>
+          <option value="round">Round (diameter)</option>
+        </select>
+        <select className="input-admin w-auto py-1.5" value={value.unit} onChange={(e) => onChange({ ...value, unit: e.target.value as SizeUnit })} aria-label="Unit">
+          <option value="cm">cm</option>
+          <option value="m">m</option>
+        </select>
+      </div>
+      <div className="grid grid-cols-3 gap-3">
+        {(value.round
+          ? ([["diameter", "Diameter"], ["height", "Height"]] as const)
+          : ([["width", "Width"], ["height", "Height"], ["depth", "Depth"]] as const)
+        ).map(([key, label]) => (
+          <div key={key}>
+            <label className="label-admin" htmlFor={`size-${id}-${key}`}>{label} ({value.unit})</label>
+            <input
+              id={`size-${id}-${key}`}
+              type="number"
+              min={0}
+              step="any"
+              inputMode="decimal"
+              className="input-admin"
+              value={value[key]}
+              onChange={(e) => onChange({ ...value, [key]: e.target.value })}
+            />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 /** Search box for adding pieces to a set — only searches once 3+ letters are typed. */
 function PieceSearch({ products, onPick }: { products: Product[]; onPick: (p: Product) => void }) {

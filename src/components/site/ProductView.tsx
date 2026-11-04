@@ -6,7 +6,10 @@ import { Clock, Minus, Plus, Truck } from "lucide-react";
 import { SmartImage } from "@/components/SmartImage";
 import { ProductCard } from "./ProductCard";
 import { StockTag } from "./StockTag";
-import { MADE_TO_ORDER_LEAD, bundleLabel, colorImage, formatPrice, formatSize, getCategory, isBundle, isListed } from "@/lib/catalog";
+import {
+  MADE_TO_ORDER_LEAD, bundleLabel, canBuyAlone, colorImage, findSize, formatPrice, formatSize, getCategory, isBundle, isListed,
+  priceFor, productSizes, sizeFor, type ColorVariant, type Product, type SizeOption,
+} from "@/lib/catalog";
 import { addToCart, setCartOpen, useActiveProducts, useProduct, useProducts, useProductsState } from "@/lib/store";
 import { ProductSkeleton } from "./Skeletons";
 
@@ -17,6 +20,7 @@ export function ProductView({ slug }: { slug: string }) {
   // Picked photo; until then, the photo of the selected colour
   const [active, setActive] = useState<number | null>(null);
   const [colorId, setColorId] = useState<string | null>(null);
+  const [sizeId, setSizeId] = useState<string | undefined>(undefined);
   const [qty, setQty] = useState(1);
   const [tab, setTab] = useState<"details" | "dimensions">("details");
   const { loaded } = useProductsState();
@@ -39,15 +43,18 @@ export function ProductView({ slug }: { slug: string }) {
   const ready = !!color && color.quantity >= qty;
   const shown = active ?? Math.max(0, product.images.indexOf(colorImage(product, color)));
   const image = product.images[Math.min(shown, product.images.length - 1)];
-  const size = formatSize(product.size);
+  const sizes = productSizes(product);
+  const sizeOption = findSize(product, sizeId);
+  const price = priceFor(product, sizeOption?.id);
+  const size = formatSize(sizeFor(product, sizeOption?.id));
   // Sets: the pieces in this one, or the sets this piece is part of
   // (pieces may be set-only, so look them up in the whole catalogue)
   const setPieces = (product.bundle ?? []).flatMap((b) => {
     const p = everything.find((x) => x.id === b.productId);
-    return p ? [{ p, qty: b.qty }] : [];
+    return p ? [{ p, qty: b.qty, sizeId: b.sizeId }] : [];
   });
-  // "Bought separately" only makes sense when every piece is sold on its own
-  const separatePrice = setPieces.every((x) => isListed(x.p)) ? setPieces.reduce((s, x) => s + x.p.price * x.qty, 0) : 0;
+  // "Bought separately" only makes sense when every piece can be bought on its own
+  const separatePrice = setPieces.every((x) => canBuyAlone(x.p)) ? setPieces.reduce((s, x) => s + priceFor(x.p, x.sizeId) * x.qty, 0) : 0;
   const sets = all.filter((p) => p.bundle?.some((b) => b.productId === product.id));
   const related = all.filter((p) => p.category === product.category && p.id !== product.id).slice(0, 4);
 
@@ -97,8 +104,8 @@ export function ProductView({ slug }: { slug: string }) {
               <p className="eyebrow">{category?.name}</p>
               <h1 className="mt-3 font-serif text-4xl leading-tight font-light lg:text-5xl">{product.name}</h1>
               <p className="mt-5 text-2xl">
-                {formatPrice(product.price)}
-                {separatePrice > product.price && (
+                {formatPrice(price)}
+                {separatePrice > price && (
                   <span className="ml-3 text-base text-stone line-through">{formatPrice(separatePrice)}</span>
                 )}
               </p>
@@ -109,29 +116,20 @@ export function ProductView({ slug }: { slug: string }) {
               {isBundle(product) && setPieces.length > 0 && (
                 <div className="mt-6 border border-sand p-4">
                   <p className="text-xs tracking-[0.2em] uppercase">{bundleLabel(product)} — includes</p>
-                  <ul className="mt-3 space-y-2">
-                    {setPieces.map(({ p, qty }) => (
-                      <li key={p.id}>
-                        {isListed(p) ? (
-                          <Link href={`/product/${p.slug}`} className="flex items-center gap-3 text-sm hover:underline">
-                            <span className="relative size-12 shrink-0 overflow-hidden bg-linen">
-                              <SmartImage src={p.images[0]} alt="" fill sizes="48px" className="object-cover" />
-                            </span>
-                            <span className="flex-1">{qty} × {p.name}</span>
-                            <span className="text-stone">{formatPrice(p.price)} each</span>
-                          </Link>
-                        ) : (
-                          // Set-only piece: not sold alone, so no link or price
-                          <div className="flex items-center gap-3 text-sm">
-                            <span className="relative size-12 shrink-0 overflow-hidden bg-linen">
-                              {p.images[0] && <SmartImage src={p.images[0]} alt="" fill sizes="48px" className="object-cover" />}
-                            </span>
-                            <span className="flex-1">{qty} × {p.name}</span>
-                          </div>
-                        )}
-                      </li>
+                  <ul className="mt-3 divide-y divide-sand">
+                    {setPieces.map(({ p, qty, sizeId }) => (
+                      <SetPiece key={p.id + (sizeId ?? "")} piece={p} qty={qty} sizeId={sizeId} />
                     ))}
                   </ul>
+                </div>
+              )}
+
+              {sizes.length > 0 && sizeOption && (
+                <div className="mt-8">
+                  <p className="text-xs tracking-[0.2em] uppercase">
+                    Size — <span className="tracking-normal text-taupe normal-case">{sizeOption.label}</span>
+                  </p>
+                  <SizePicker sizes={sizes} value={sizeOption.id} onChange={setSizeId} />
                 </div>
               )}
 
@@ -199,7 +197,7 @@ export function ProductView({ slug }: { slug: string }) {
                   disabled={!color}
                   onClick={() => {
                     if (!color) return;
-                    addToCart(product.id, color.id, qty);
+                    addToCart(product.id, color.id, qty, sizeOption?.id);
                     setCartOpen(true);
                   }}
                 >
@@ -247,7 +245,13 @@ export function ProductView({ slug }: { slug: string }) {
                     </ul>
                   ) : (
                     <div className="space-y-1">
-                      {size && <p className="text-ink">{size}</p>}
+                      {sizes.length > 0
+                        ? sizes.map((o) => (
+                            <p key={o.id} className={o.id === sizeOption?.id ? "text-ink" : ""}>
+                              {o.label}{formatSize(o.size) && <> — {formatSize(o.size)}</>} · {formatPrice(o.price)}
+                            </p>
+                          ))
+                        : size && <p className="text-ink">{size}</p>}
                       {product.dimensions && <p>{product.dimensions}</p>}
                       {!size && !product.dimensions && <p>Contact us for dimensions.</p>}
                     </div>
@@ -270,5 +274,109 @@ export function ProductView({ slug }: { slug: string }) {
         </section>
       )}
     </>
+  );
+}
+
+function SizePicker({ sizes, value, onChange, small }: { sizes: SizeOption[]; value?: string; onChange: (id: string) => void; small?: boolean }) {
+  return (
+    <div className={`flex flex-wrap gap-2 ${small ? "mt-2" : "mt-3"}`}>
+      {sizes.map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          onClick={() => onChange(o.id)}
+          title={formatSize(o.size) || undefined}
+          className={`border transition ${small ? "px-3 py-1.5 text-xs" : "px-4 py-2 text-sm"} ${
+            o.id === value ? "border-ink bg-ink text-ivory" : "border-sand hover:border-ink"
+          }`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const firstAvailable = (colors: ColorVariant[]) => colors.find((c) => c.quantity > 0) ?? colors[0];
+
+/** A piece inside a set — customers can open it and buy one alone, in any of its colours and sizes. */
+function SetPiece({ piece, qty, sizeId }: { piece: Product; qty: number; sizeId?: string }) {
+  const [open, setOpen] = useState(false);
+  const [colorId, setColorId] = useState<string | null>(null);
+  const [pickedSize, setPickedSize] = useState(sizeId);
+  const sizes = productSizes(piece);
+  const color = piece.colors.find((c) => c.id === colorId) ?? firstAvailable(piece.colors);
+  const option = findSize(piece, pickedSize);
+  const setSize = sizes.find((o) => o.id === sizeId);
+  const measure = formatSize(sizeFor(piece, option?.id));
+  const buyable = canBuyAlone(piece) && !!color;
+  const ready = !!color && color.quantity > 0;
+
+  return (
+    <li className="py-2.5">
+      <div className="flex items-center gap-3 text-sm">
+        <span className="relative size-12 shrink-0 overflow-hidden bg-linen">
+          {piece.images[0] && <SmartImage src={colorImage(piece, color)} alt="" fill sizes="48px" className="object-cover" />}
+        </span>
+        <span className="flex-1">
+          {qty} × {isListed(piece) ? <Link href={`/product/${piece.slug}`} className="hover:underline">{piece.name}</Link> : piece.name}
+          {setSize && <span className="text-stone"> · {setSize.label}</span>}
+        </span>
+        {buyable && (
+          <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="text-xs whitespace-nowrap text-stone underline underline-offset-4 hover:text-ink">
+            {open ? "Close" : "Buy one"}
+          </button>
+        )}
+      </div>
+
+      {open && buyable && (
+        <div className="mt-3 space-y-3 bg-linen/40 p-3">
+          <div>
+            <p className="text-[11px] tracking-[0.2em] uppercase">
+              Colour — <span className="tracking-normal text-taupe normal-case">{color.name}</span>
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {piece.colors.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  title={`${c.name} — ${c.quantity > 0 ? "ready now" : "out of stock"}`}
+                  aria-label={c.name}
+                  onClick={() => setColorId(c.id)}
+                  className={`relative size-7 rounded-full border border-ink/10 transition ${
+                    color.id === c.id ? "ring-1 ring-ink ring-offset-2 ring-offset-ivory" : "hover:scale-105"
+                  }`}
+                  style={{ backgroundColor: c.hex }}
+                >
+                  {c.quantity === 0 && <span className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full border-2 border-ivory bg-warning" />}
+                </button>
+              ))}
+            </div>
+          </div>
+          {sizes.length > 0 && option && (
+            <div>
+              <p className="text-[11px] tracking-[0.2em] uppercase">
+                Size — <span className="tracking-normal text-taupe normal-case">{option.label}</span>
+              </p>
+              <SizePicker sizes={sizes} value={option.id} onChange={setPickedSize} small />
+            </div>
+          )}
+          {measure && <p className="text-xs text-stone">{measure}</p>}
+          <p className={`text-xs ${ready ? "text-success" : "text-warning"}`}>
+            {ready ? `Ready now in ${color.name}` : `${color.name} is out of stock — ships in ${MADE_TO_ORDER_LEAD}`}
+          </p>
+          <button
+            type="button"
+            className="btn-dark w-full px-4"
+            onClick={() => {
+              addToCart(piece.id, color.id, 1, option?.id);
+              setCartOpen(true);
+            }}
+          >
+            Add one to bag — {formatPrice(priceFor(piece, option?.id))}
+          </button>
+        </div>
+      )}
+    </li>
   );
 }

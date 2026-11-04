@@ -25,11 +25,14 @@ export type SizeUnit = "cm" | "m";
 /** Measurements. Round pieces use `diameter` instead of width/depth. */
 export type Size = { unit: SizeUnit; width?: number; height?: number; depth?: number; diameter?: number };
 
-/** One piece in a bundle: `qty` of another product (e.g. 2 × Single side table). */
-export type BundlePiece = { productId: string; qty: number };
+/** One size a product is sold in, with its own measurements and price (stock is shared per colour). */
+export type SizeOption = { id: string; label: string; size?: Size; price: number };
+
+/** One piece in a bundle: `qty` of another product (e.g. 2 × Single side table), in one of its sizes. */
+export type BundlePiece = { productId: string; qty: number; sizeId?: string };
 
 /** A piece of a bundle in an order, for one set: which product/colour leaves stock. */
-export type BundlePart = { productId: string; colorId: string; qty: number; name: string };
+export type BundlePart = { productId: string; colorId: string; qty: number; name: string; sizeLabel?: string };
 
 export type Product = {
   id: string;
@@ -42,9 +45,11 @@ export type Product = {
   /** Extra size notes (free text), shown under the measurements */
   dimensions: string;
   size?: Size;
+  /** Several sizes, each with its own price. When set, `price` is the lowest and `size` is unused. */
+  sizes?: SizeOption[];
   /** Set when this product is a bundle of other products — its colours & stock come from them. */
   bundle?: BundlePiece[];
-  /** Piece that is only sold inside sets — never listed or sold on its own. */
+  /** Piece that isn't listed on its own — shown inside its sets, where it can still be bought alone if it has a price. */
   setOnly?: boolean;
   material: string;
   images: string[];
@@ -151,6 +156,19 @@ export function formatSize(s?: Size): string {
   return shown.length ? `${shown.join(" × ")} ${s.unit}` : "";
 }
 
+/** The sizes a product is sold in ([] = one size: `size` and `price`). */
+export const productSizes = (p: Pick<Product, "sizes">) => p.sizes ?? [];
+export const findSize = (p: Pick<Product, "sizes">, sizeId?: string) =>
+  productSizes(p).find((s) => s.id === sizeId) ?? productSizes(p)[0];
+/** Price of a product in one of its sizes. */
+export const priceFor = (p: Product, sizeId?: string) => findSize(p, sizeId)?.price ?? p.price;
+/** Measurements of a product in one of its sizes. */
+export const sizeFor = (p: Product, sizeId?: string) => (productSizes(p).length ? findSize(p, sizeId)?.size : p.size);
+/** Several sizes at different prices → shown as "From $X". */
+export const hasPriceRange = (p: Product) => new Set(productSizes(p).map((s) => s.price)).size > 1;
+/** Can a customer put it in the bag on its own? (set-only pieces need a price for that) */
+export const canBuyAlone = (p: Product) => p.active && p.price > 0;
+
 // ——— Bundles (sets): colours & stock come from the pieces
 export const isBundle = (p: Product) => !!p.bundle?.length;
 /** Shown and sold on its own in the shop (not hidden, not a set-only piece). */
@@ -189,7 +207,8 @@ export function bundleParts(bundle: Product, colorId: string, all: Product[]): B
   return (bundle.bundle ?? []).flatMap((b) => {
     const product = all.find((x) => x.id === b.productId);
     const color = product?.colors.find((c) => colorKey(c.name) === colorKey(name));
-    return product && color ? [{ productId: product.id, colorId: color.id, qty: b.qty, name: product.name }] : [];
+    const sizeLabel = b.sizeId ? productSizes(product ?? {}).find((s) => s.id === b.sizeId)?.label : undefined;
+    return product && color ? [{ productId: product.id, colorId: color.id, qty: b.qty, name: product.name, ...(sizeLabel ? { sizeLabel } : {}) }] : [];
   });
 }
 

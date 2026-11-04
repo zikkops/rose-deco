@@ -6,7 +6,7 @@ import { Layers, Pencil, Plus, Search } from "lucide-react";
 import { PageHeader } from "./AdminShell";
 import { StockPill } from "./StatusBadge";
 import { SmartImage } from "@/components/SmartImage";
-import { bundleLabel, formatPrice, getCategory, isBundle, isReadyNow } from "@/lib/catalog";
+import { bundleLabel, formatPrice, getCategory, isBundle, isReadyNow, productSizes } from "@/lib/catalog";
 import { setProductActive, useProductsState } from "@/lib/store";
 
 /** Sets (bundles) — made from products that already exist. */
@@ -16,7 +16,11 @@ export function SetsAdmin() {
   const sets = useMemo(() => products.filter(isBundle), [products]);
   const singles = products.filter((p) => !isBundle(p));
   const rows = sets.filter((s) => !q || s.name.toLowerCase().includes(q.toLowerCase()));
-  const pieceName = (id: string) => singles.find((p) => p.id === id)?.name ?? "Deleted product";
+  const pieceName = (id: string, sizeId?: string) => {
+    const p = singles.find((x) => x.id === id);
+    const size = p && productSizes(p).find((o) => o.id === sizeId);
+    return p ? (size ? `${p.name} (${size.label})` : p.name) : "Deleted product";
+  };
 
   return (
     <>
@@ -80,7 +84,7 @@ export function SetsAdmin() {
                         </Link>
                       </td>
                       <td className="px-4 py-3 text-xs text-taupe">
-                        {(s.bundle ?? []).map((b) => `${b.qty} × ${pieceName(b.productId)}`).join(" + ")}
+                        {(s.bundle ?? []).map((b) => `${b.qty} × ${pieceName(b.productId, b.sizeId)}`).join(" + ")}
                       </td>
                       <td className="px-4 py-3 text-taupe">{getCategory(s.category)?.name ?? s.category}</td>
                       <td className="px-4 py-3 tabular-nums">{formatPrice(s.price)}</td>
