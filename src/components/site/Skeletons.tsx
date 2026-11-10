@@ -5,7 +5,7 @@ export function GridSkeleton() {
       <div className="mt-10 grid grid-cols-2 gap-x-4 gap-y-12 lg:grid-cols-4 lg:gap-x-6">
         {Array.from({ length: 8 }).map((_, i) => (
           <div key={i}>
-            <div className="aspect-[4/5] bg-linen" />
+            <div className="aspect-square bg-linen" />
             <div className="mt-4 h-4 w-2/3 bg-linen" />
             <div className="mt-2 h-3 w-1/3 bg-linen" />
           </div>
@@ -18,7 +18,7 @@ export function GridSkeleton() {
 export function ProductSkeleton() {
   return (
     <div className="container-lux grid animate-pulse gap-10 py-12 lg:grid-cols-12 lg:gap-16">
-      <div className="aspect-[4/5] bg-linen lg:col-span-7" />
+      <div className="aspect-square bg-linen lg:col-span-7" />
       <div className="space-y-4 lg:col-span-5">
         <div className="h-3 w-24 bg-linen" />
         <div className="h-10 w-3/4 bg-linen" />
@@ -47,7 +47,7 @@ export function CardsSkeleton({ count = 4 }: { count?: number }) {
     <div className="grid animate-pulse grid-cols-2 gap-x-4 gap-y-12 lg:grid-cols-4 lg:gap-x-6">
       {Array.from({ length: count }).map((_, i) => (
         <div key={i}>
-          <div className="aspect-[4/5] bg-linen" />
+          <div className="aspect-square bg-linen" />
           <div className="mt-4 h-4 w-2/3 bg-linen" />
           <div className="mt-2 h-3 w-1/3 bg-linen" />
         </div>

@@ -14,7 +14,7 @@ export function ProductCard({ product }: { product: Product }) {
   const ready = isReadyNow(product);
   return (
     <Link href={`/product/${product.slug}`} className="group block">
-      <div className="relative aspect-[4/5] overflow-hidden bg-linen">
+      <div className="relative aspect-square overflow-hidden bg-linen">
         <SmartImage
           src={cover}
           alt={product.name}

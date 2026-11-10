@@ -75,7 +75,7 @@ export function ProductView({ slug }: { slug: string }) {
         <div className="grid gap-10 lg:grid-cols-12 lg:gap-16">
           {/* Gallery */}
           <div className="lg:col-span-7">
-            <div className="relative aspect-[4/5] overflow-hidden bg-linen sm:aspect-[5/4] lg:aspect-[4/5]">
+            <div className="relative aspect-square overflow-hidden bg-linen">
               <SmartImage key={image} src={image} alt={product.name} fill priority sizes="(min-width: 1024px) 58vw, 100vw" className="animate-fade-up object-cover" />
               <div className="absolute top-4 left-4">
                 <StockTag ready={!!color && color.quantity > 0} />

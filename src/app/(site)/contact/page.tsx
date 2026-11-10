@@ -56,7 +56,7 @@ export default function ContactPage() {
         </div>
 
         <aside className="space-y-10 lg:col-span-4 lg:col-start-9">
-          <div className="relative aspect-[4/3] overflow-hidden">
+          <div className="relative aspect-square overflow-hidden">
             <Image src={lifestyle.bright} alt="An interior styled with Roze Déco pieces" fill sizes="(min-width: 1024px) 33vw, 100vw" className="object-cover" />
           </div>
           <ul className="space-y-6 text-sm">

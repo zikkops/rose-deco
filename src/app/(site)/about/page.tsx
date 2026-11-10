@@ -105,10 +105,10 @@ export default function AboutPage() {
       {/* Materials, colours, forms */}
       <section id="craft" className="container-lux grid items-center gap-12 py-20 lg:grid-cols-2 lg:gap-20 lg:py-28">
         <div className="grid grid-cols-2 gap-4">
-          <div className="relative mt-12 aspect-[3/4] overflow-hidden">
+          <div className="relative mt-12 aspect-square overflow-hidden">
             <Image src={lifestyle.living} alt="" fill sizes="25vw" className="object-cover" />
           </div>
-          <div className="relative aspect-[3/4] overflow-hidden">
+          <div className="relative aspect-square overflow-hidden">
             <Image src={lifestyle.bedroom} alt="" fill sizes="25vw" className="object-cover" />
           </div>
         </div>

@@ -78,18 +78,18 @@ export default function HomePage() {
             View all categories
           </Link>
         </div>
-        <div className="mt-12 grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-6">
+        <div className="mt-12 grid grid-cols-2 gap-4 lg:grid-cols-5 lg:gap-6">
           {categories.map((c, i) => (
             <Link
               key={c.slug}
               href={`/categories/${c.slug}`}
-              className={`group relative overflow-hidden bg-linen ${i === 0 ? "col-span-2 aspect-[2/1]" : "aspect-square"}`}
+              className={`group relative overflow-hidden bg-linen aspect-square ${i === 0 ? "col-span-2 row-span-2" : ""}`}
             >
               <Image
                 src={c.image}
                 alt={c.name}
                 fill
-                sizes={i === 0 ? "(min-width: 1024px) 50vw, 100vw" : "(min-width: 1024px) 25vw, 50vw"}
+                sizes={i === 0 ? "(min-width: 1024px) 40vw, 100vw" : "(min-width: 1024px) 20vw, 50vw"}
                 className="object-cover transition-transform duration-[1.2s] group-hover:scale-105"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-ink/60 via-transparent to-transparent" />
@@ -130,7 +130,7 @@ export default function HomePage() {
       {/* Story split */}
       <section className="container-lux grid items-center gap-12 py-20 lg:grid-cols-2 lg:gap-20 lg:py-28">
         <div className="relative">
-          <div className="relative aspect-[4/5] overflow-hidden">
+          <div className="relative aspect-square overflow-hidden">
             <Image
               src={lifestyle.studio}
               alt="Roze Déco interior"
@@ -243,7 +243,7 @@ export default function HomePage() {
 
       {/* Contact CTA */}
       <section className="container-lux grid items-center gap-10 py-20 lg:grid-cols-2 lg:py-28">
-        <div className="relative aspect-[16/10] overflow-hidden">
+        <div className="relative aspect-square overflow-hidden">
           <Image
             src={lifestyle.showroom}
             alt="An interior styled with Roze Déco pieces"

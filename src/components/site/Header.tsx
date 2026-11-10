@@ -109,7 +109,7 @@ export function Header() {
           <div className="container-lux grid grid-cols-7 gap-5 py-8">
             {categories.map((c) => (
               <Link key={c.slug} href={`/categories/${c.slug}`} className="group">
-                <div className="aspect-[4/5] overflow-hidden bg-linen">
+                <div className="aspect-square overflow-hidden bg-linen">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={c.image.replace("w=1200", "w=400")}
