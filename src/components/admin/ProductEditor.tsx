@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, ExternalLink, ImagePlus, Link2, Loader2, Plus, Search, Trash2, X } from "lucide-react";
 import { QtyStepper } from "./QtyStepper";
 import { StockPill } from "./StatusBadge";
@@ -86,7 +86,7 @@ function EditorForm({ initial, existing, isSet }: { initial?: Product; existing:
   const [pieces, setPieces] = useState<BundlePiece[]>(initial?.bundle ?? []);
   const [material, setMaterial] = useState(initial?.material ?? "");
   const [images, setImages] = useState<string[]>(initial?.images ?? []);
-  const [colors, setColors] = useState<ColorVariant[]>(initial?.colors ?? [{ id: uid(), name: "", hex: "#c9a877", quantity: 0 }]);
+  const [colors, setColors] = useState<ColorVariant[]>(initial?.colors ?? []);
   const [active, setActive] = useState(initial?.active ?? true);
   const [featured, setFeatured] = useState(initial?.featured ?? false);
   const [isNewTag, setIsNewTag] = useState(initial?.isNew ?? true);
@@ -154,6 +154,18 @@ function EditorForm({ initial, existing, isSet }: { initial?: Product; existing:
       [next[i], next[j]] = [next[j], next[i]];
       return next;
     });
+
+  // Every colour name used on any product, to pick from
+  const palette = useMemo(() => {
+    const seen = new Map<string, PaletteColor>();
+    for (const p of existing)
+      for (const c of p.colors) {
+        const name = c.name.trim();
+        if (name && !seen.has(fold(name))) seen.set(fold(name), { name, hex: c.hex });
+      }
+    return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [existing]);
+  const addColor = (c: PaletteColor) => setColors((cs) => [...cs, { id: uid(), name: c.name, hex: c.hex, quantity: 0 }]);
 
   const updateColor = (i: number, patch: Partial<ColorVariant>) =>
     setColors((cs) => cs.map((c, j) => (j === i ? { ...c, ...patch } : c)));
@@ -559,9 +571,6 @@ function EditorForm({ initial, existing, isSet }: { initial?: Product; existing:
                     Quantity 0 shows as &ldquo;Out of stock&rdquo; — customers can still order (ships in ~2 weeks). Pick a photo for each colour so the picture changes when customers choose it.
                   </p>
                 </div>
-                <button type="button" onClick={() => setColors([...colors, { id: uid(), name: "", hex: "#cccccc", quantity: 0 }])} className="flex shrink-0 items-center gap-1 text-xs underline-offset-4 hover:underline">
-                  <Plus className="size-3.5" /> Add colour
-                </button>
               </div>
               <div className="space-y-2">
                 {colors.map((c, i) => (
@@ -584,7 +593,8 @@ function EditorForm({ initial, existing, isSet }: { initial?: Product; existing:
                     <ColorPhotoPicker images={images} value={c.image} onChange={(src) => setColorPhoto(c, src)} />
                   </div>
                 ))}
-                {colors.length === 0 && <p className="text-sm text-stone">No colours yet.</p>}
+                {colors.length === 0 && <p className="text-sm text-stone">No colours yet — add one below.</p>}
+                <ColorAdder palette={palette} taken={colors.map((c) => c.name)} onAdd={addColor} />
               </div>
             </section>
           )}
@@ -744,6 +754,123 @@ function SizeFields({ id, value, onChange }: { id: string; value: SizeForm; onCh
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+type PaletteColor = { name: string; hex: string };
+
+/**
+ * "Add colour" dropdown: search the colours already used on your products by name
+ * (swatch on the left), pick one from the grid, or create a new named colour.
+ */
+function ColorAdder({ palette, taken, onAdd }: { palette: PaletteColor[]; taken: string[]; onAdd: (c: PaletteColor) => void }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const [hex, setHex] = useState("#c9a877");
+  const box = useRef<HTMLDivElement>(null);
+  const term = fold(q.trim());
+  const used = new Set(taken.map((n) => fold(n.trim())));
+  const shown = palette.filter((c) => fold(c.name).includes(term));
+  const exact = palette.find((c) => fold(c.name) === term);
+  const canCreate = !!term && !exact && !used.has(term);
+
+  // Close when clicking outside
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    document.addEventListener("mousedown", away);
+    return () => document.removeEventListener("mousedown", away);
+  }, [open]);
+
+  const pick = (c: PaletteColor) => {
+    onAdd(c);
+    setQ("");
+    setOpen(false);
+  };
+  const create = () => canCreate && pick({ name: q.trim(), hex });
+
+  return (
+    <div ref={box} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-stone/50 py-2.5 text-sm text-stone hover:border-ink hover:text-ink"
+      >
+        <Plus className="size-4" /> Add colour
+      </button>
+      {open && (
+        <div className="mt-1.5 rounded-lg border border-sand bg-white p-3 shadow-sm">
+          <div className="relative">
+            <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-stone" />
+            <input
+              autoFocus
+              className="input-admin pl-9"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault(); // don't submit the form
+                  const first = shown.find((c) => !used.has(fold(c.name)));
+                  if (exact && !used.has(fold(exact.name))) pick(exact);
+                  else if (canCreate) create();
+                  else if (first) pick(first);
+                } else if (e.key === "Escape") setOpen(false);
+              }}
+              placeholder="Search colours by name…"
+              aria-label="Search colours by name"
+            />
+          </div>
+
+          {shown.length > 0 ? (
+            <div className="mt-3 grid max-h-56 grid-cols-2 gap-1.5 overflow-y-auto sm:grid-cols-3">
+              {shown.map((c) => {
+                const added = used.has(fold(c.name));
+                return (
+                  <button
+                    key={c.name}
+                    type="button"
+                    disabled={added}
+                    onClick={() => pick(c)}
+                    className="flex items-center gap-2 rounded-md border border-sand/70 px-2 py-1.5 text-left text-sm hover:border-ink disabled:cursor-default disabled:opacity-40 disabled:hover:border-sand/70"
+                  >
+                    <span className="size-5 shrink-0 rounded-full border border-ink/10" style={{ backgroundColor: c.hex }} />
+                    <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                    {added && <span className="text-[10px] text-stone">Added</span>}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="mt-3 text-xs text-stone">{palette.length ? `No colour called “${q.trim()}” yet.` : "No colours saved yet — create the first one below."}</p>
+          )}
+
+          <div className="mt-3 border-t border-sand/60 pt-3">
+            <p className="label-admin">New colour</p>
+            <div className="flex items-center gap-2">
+              <input
+                type="color"
+                value={hex}
+                onChange={(e) => setHex(e.target.value)}
+                className="size-9 shrink-0 cursor-pointer rounded border border-sand bg-white p-0.5"
+                aria-label="New colour swatch"
+              />
+              <input
+                className="input-admin min-w-0 flex-1"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Name, e.g. Olive"
+                aria-label="New colour name"
+              />
+              <button type="button" disabled={!canCreate} onClick={create} className="rounded-md bg-ink px-3 py-2 text-xs text-ivory hover:bg-accent-dark disabled:opacity-40">
+                Add
+              </button>
+            </div>
+            {exact && <p className="mt-1.5 text-xs text-stone">“{exact.name}” already exists — pick it above.</p>}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
