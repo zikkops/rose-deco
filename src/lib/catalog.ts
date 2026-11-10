@@ -183,12 +183,18 @@ export function bundleColors(p: Pick<Product, "bundle" | "colors">, all: Product
   const pieces = (p.bundle ?? []).map((b) => ({ b, product: all.find((x) => x.id === b.productId && !isBundle(x)) }));
   if (!pieces.length || pieces.some((x) => !x.product || x.b.qty < 1)) return [];
   const [first, ...rest] = pieces;
+  // How many of each product one set needs (a product can appear in several sizes)
+  const needed = new Map<string, { product: Product; qty: number }>();
+  for (const { b, product } of pieces) {
+    const n = needed.get(product!.id);
+    needed.set(product!.id, { product: product!, qty: (n?.qty ?? 0) + b.qty });
+  }
   return first.product!.colors
     .filter((c) => rest.every((x) => x.product!.colors.some((o) => colorKey(o.name) === colorKey(c.name))))
     .map((c) => {
       const quantity = Math.min(
-        ...pieces.map(({ b, product }) =>
-          Math.floor((product!.colors.find((o) => colorKey(o.name) === colorKey(c.name))?.quantity ?? 0) / b.qty),
+        ...[...needed.values()].map(({ product, qty }) =>
+          Math.floor((product.colors.find((o) => colorKey(o.name) === colorKey(c.name))?.quantity ?? 0) / qty),
         ),
       );
       const own = p.colors.find((o) => o.id === c.id);

@@ -116,6 +116,7 @@ export function ProductView({ slug }: { slug: string }) {
               {isBundle(product) && setPieces.length > 0 && (
                 <div className="mt-6 border border-sand p-4">
                   <p className="text-xs tracking-[0.2em] uppercase">{bundleLabel(product)} — includes</p>
+                  <p className="mt-1 text-xs text-stone">Buy the whole set below, or any piece on its own.</p>
                   <ul className="mt-3 divide-y divide-sand">
                     {setPieces.map(({ p, qty, sizeId }) => (
                       <SetPiece key={p.id + (sizeId ?? "")} piece={p} qty={qty} sizeId={sizeId} />
@@ -323,8 +324,13 @@ function SetPiece({ piece, qty, sizeId }: { piece: Product; qty: number; sizeId?
           {setSize && <span className="text-stone"> · {setSize.label}</span>}
         </span>
         {buyable && (
-          <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="text-xs whitespace-nowrap text-stone underline underline-offset-4 hover:text-ink">
-            {open ? "Close" : "Buy one"}
+          <button
+            type="button"
+            onClick={() => setOpen(!open)}
+            aria-expanded={open}
+            className={`border px-3 py-1.5 text-[11px] tracking-[0.15em] whitespace-nowrap uppercase transition ${open ? "border-ink" : "border-sand hover:border-ink"}`}
+          >
+            {open ? "Close" : `Buy single · ${formatPrice(priceFor(piece, sizeId))}`}
           </button>
         )}
       </div>

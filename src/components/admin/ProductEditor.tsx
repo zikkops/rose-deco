@@ -172,6 +172,13 @@ function EditorForm({ initial, existing, isSet }: { initial?: Product; existing:
   const separatePrice = pieceProducts.every((x) => x.p && x.p.price > 0)
     ? pieceProducts.reduce((s, x) => s + (x.p ? priceFor(x.p, x.b.sizeId) : 0) * x.b.qty, 0)
     : 0;
+  /** A size of `p` not in the set yet ("" = one-size product not in it yet), or null when there's none left. */
+  const unusedSize = (p: Product): string | null => {
+    const rows = pieces.filter((b) => b.productId === p.id);
+    const sizes = productSizes(p);
+    if (!sizes.length) return rows.length ? null : "";
+    return sizes.find((o) => !rows.some((b) => b.sizeId === o.id))?.id ?? null;
+  };
   const usedInSets = initial ? existing.filter((p) => p.bundle?.some((b) => b.productId === initial.id)) : [];
 
   const sizeOut = fromSizeForm(size);
@@ -211,13 +218,16 @@ function EditorForm({ initial, existing, isSet }: { initial?: Product; existing:
       }
     } else if (!validPrice(priceNum)) return setError("Please add a valid price.");
     const photo = (src?: string) => (src && images.includes(src) ? src : undefined);
-    const cleanPieces = pieces.flatMap((b) => {
+    const cleanPieces: BundlePiece[] = [];
+    for (const b of pieces) {
       const p = singles.find((x) => x.id === b.productId);
-      if (!p) return [];
+      if (!p) continue;
       // Keep the chosen size only if the piece still has it
       const sizeId = productSizes(p).find((o) => o.id === b.sizeId)?.id ?? productSizes(p)[0]?.id;
-      return [{ productId: b.productId, qty: Math.max(1, b.qty), ...(sizeId ? { sizeId } : {}) }];
-    });
+      const same = cleanPieces.find((x) => x.productId === b.productId && x.sizeId === sizeId);
+      if (same) same.qty += Math.max(1, b.qty);
+      else cleanPieces.push({ productId: b.productId, qty: Math.max(1, b.qty), ...(sizeId ? { sizeId } : {}) });
+    }
     let cleanColors: ColorVariant[];
     if (isSet) {
       if (cleanPieces.length === 0) return setError("Choose the products that make up this set.");
@@ -331,7 +341,7 @@ function EditorForm({ initial, existing, isSet }: { initial?: Product; existing:
               <div>
                 <h2 className="font-medium">Pieces in this set</h2>
                 <p className="text-xs text-stone">
-                  Search your products and add the pieces, e.g. 2 × a side table for a pair. The set&apos;s stock comes from these products.
+                  Search your products and add the pieces, e.g. 2 × a side table for a pair. A product with several sizes can be added again in another size (e.g. Small + Large). The set&apos;s stock comes from these products.
                 </p>
               </div>
               <div className="space-y-2">
@@ -354,7 +364,9 @@ function EditorForm({ initial, existing, isSet }: { initial?: Product; existing:
                           aria-label={`${p.name} size`}
                         >
                           {productSizes(p).map((o) => (
-                            <option key={o.id} value={o.id}>{o.label}</option>
+                            <option key={o.id} value={o.id} disabled={pieces.some((x, j) => j !== i && x.productId === p.id && x.sizeId === o.id)}>
+                              {o.label}
+                            </option>
                           ))}
                         </select>
                       )}
@@ -366,10 +378,11 @@ function EditorForm({ initial, existing, isSet }: { initial?: Product; existing:
                   );
                 })}
                 <PieceSearch
-                  products={singles.filter((p) => !pieces.some((b) => b.productId === p.id))}
+                  products={singles.filter((p) => unusedSize(p) !== null)}
                   onPick={(p) => {
-                    const sizeId = productSizes(p)[0]?.id;
-                    setPieces([...pieces, { productId: p.id, qty: pieces.length ? 1 : 2, ...(sizeId ? { sizeId } : {}) }]);
+                    const sizeId = unusedSize(p) || undefined;
+                    const again = pieces.some((b) => b.productId === p.id);
+                    setPieces([...pieces, { productId: p.id, qty: pieces.length || again ? 1 : 2, ...(sizeId ? { sizeId } : {}) }]);
                   }}
                 />
                 {separatePrice > 0 && (
