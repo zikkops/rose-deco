@@ -8,7 +8,8 @@ export type Category = {
   name: string;
   tagline: string;
   description: string;
-  image: string;
+  /** Built-in photo (main categories only — subcategories show their main category's photo). */
+  image?: string;
   /** Set on a subcategory: the slug of the category it sits under (e.g. "furniture"). */
   parent?: string;
 };
@@ -88,7 +89,6 @@ export const categories: Category[] = [
     name: "Side Tables",
     tagline: "Small, statement pieces",
     description: "Occasional tables in bold colours and honest materials — next to a sofa, a bed or an armchair.",
-    image: img("1611486212557-88be5ff6f941"),
     parent: "furniture",
   },
   {
@@ -96,7 +96,6 @@ export const categories: Category[] = [
     name: "Coffee Tables",
     tagline: "The centre of the room",
     description: "Coffee tables in wood, glass and metal, designed to anchor a living space.",
-    image: img("1713184367696-507ea9fe27b9"),
     parent: "furniture",
   },
   {
@@ -104,7 +103,6 @@ export const categories: Category[] = [
     name: "Poufs",
     tagline: "Extra seating, extra style",
     description: "Woven, velvet and leather poufs — a footrest, a seat or a side table when you need it.",
-    image: img("1787300597601-e26b4b0f4753"),
     parent: "furniture",
   },
   {
@@ -112,7 +110,6 @@ export const categories: Category[] = [
     name: "Armchairs",
     tagline: "Sit back in style",
     description: "Armchairs and accent chairs with sculpted shapes and rich upholstery.",
-    image: img("1615529182904-14819c35db37"),
     parent: "furniture",
   },
   {

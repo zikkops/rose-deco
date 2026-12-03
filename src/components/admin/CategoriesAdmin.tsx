@@ -4,41 +4,27 @@ import { useRef, useState } from "react";
 import { ExternalLink, ImageUp, Loader2, RotateCcw } from "lucide-react";
 import { PageHeader } from "./AdminShell";
 import { SmartImage } from "@/components/SmartImage";
-import { categoryImage, subcategoriesOf, topCategories, type Category } from "@/lib/catalog";
+import { categoryImage, topCategories, type Category } from "@/lib/catalog";
 import { imageUploadReady, uploadProductImage } from "@/lib/image";
 import { setCategoryImage, useCategoryImages } from "@/lib/store";
 
 export function CategoriesAdmin() {
   const { images, loaded } = useCategoryImages();
-  // Main categories first, then one group per category that has subcategories
-  const groups = [
-    { title: "Main categories", items: topCategories },
-    ...topCategories
-      .filter((c) => subcategoriesOf(c.slug).length)
-      .map((c) => ({ title: `${c.name} subcategories`, items: subcategoriesOf(c.slug) })),
-  ];
 
   return (
     <>
       <PageHeader
         title="Categories"
-        subtitle="The photo shown for each category in the menu, on the Categories page and at the top of its page."
+        subtitle="The photo shown for each category in the menu, on the Categories page and at the top of its page. Subcategories use their main category's photo."
       />
       {!imageUploadReady() && (
         <p className="mb-4 rounded-md border border-warning/30 bg-warning/10 px-4 py-2.5 text-sm text-warning">
           Image hosting isn&apos;t connected, so photos can&apos;t be uploaded yet.
         </p>
       )}
-      <div className="space-y-8">
-        {groups.map((g) => (
-          <section key={g.title}>
-            <h2 className="mb-3 text-xs font-medium tracking-[0.15em] text-stone uppercase">{g.title}</h2>
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
-              {g.items.map((c) => (
-                <CategoryCard key={c.slug} category={c} images={images} loaded={loaded} />
-              ))}
-            </div>
-          </section>
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
+        {topCategories.map((c) => (
+          <CategoryCard key={c.slug} category={c} images={images} loaded={loaded} />
         ))}
       </div>
     </>
