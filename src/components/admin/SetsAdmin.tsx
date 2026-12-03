@@ -6,7 +6,8 @@ import { Layers, Pencil, Plus, Search } from "lucide-react";
 import { PageHeader } from "./AdminShell";
 import { StockPill } from "./StatusBadge";
 import { SmartImage } from "@/components/SmartImage";
-import { bundleLabel, formatPrice, getCategory, isBundle, isReadyNow, productSizes } from "@/lib/catalog";
+import { PriceTag } from "@/components/site/PriceTag";
+import { bundleLabel, lowestPrice, getCategory, isBundle, isReadyNow, productSizes } from "@/lib/catalog";
 import { setProductActive, useProductsState } from "@/lib/store";
 
 /** Sets (bundles) — made from products that already exist. */
@@ -87,7 +88,7 @@ export function SetsAdmin() {
                         {(s.bundle ?? []).map((b) => `${b.qty} × ${pieceName(b.productId, b.sizeId)}`).join(" + ")}
                       </td>
                       <td className="px-4 py-3 text-taupe">{getCategory(s.category)?.name ?? s.category}</td>
-                      <td className="px-4 py-3 tabular-nums">{formatPrice(s.price)}</td>
+                      <td className="px-4 py-3 tabular-nums"><PriceTag now={lowestPrice(s)} was={s.price} /></td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2">
                           <StockPill ready={isReadyNow(s)} />

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Image from "next/image";
+import { CategoryImage } from "@/components/site/CategoryImage";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { ProductBrowser } from "@/components/site/ProductBrowser";
@@ -33,8 +33,8 @@ export default function CategoriesPage() {
           {topCategories.map((c) => (
             <Link key={c.slug} href={`/categories/${c.slug}`} className="group">
               <div className="relative aspect-square overflow-hidden bg-linen">
-                <Image
-                  src={c.image}
+                <CategoryImage
+                  category={c}
                   alt={c.name}
                   fill
                   sizes="(min-width: 1024px) 20vw, (min-width: 640px) 33vw, 50vw"

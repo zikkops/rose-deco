@@ -17,6 +17,12 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Site settings (e.g. category photos): anyone can read, only admins can change them.
+    match /settings/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
     // Orders: customers can place a new order; only admins can read or manage them.
     match /orders/{id} {
       allow create: if request.resource.data.status == 'New'

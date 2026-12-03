@@ -4,11 +4,12 @@ import Link from "next/link";
 import { useState } from "react";
 import { Clock, Minus, Plus, Truck } from "lucide-react";
 import { SmartImage } from "@/components/SmartImage";
+import { PriceTag } from "./PriceTag";
 import { ProductCard } from "./ProductCard";
 import { StockTag } from "./StockTag";
 import {
   MADE_TO_ORDER_LEAD, bundleLabel, canBuyAlone, colorImage, findSize, formatPrice, formatSize, getCategory, isBundle, isListed,
-  priceFor, productSizes, sizeFor, type ColorVariant, type Product, type SizeOption,
+  lowestPrice, priceFor, productSizes, regularPriceFor, sizeFor, type ColorVariant, type Product, type SizeOption,
 } from "@/lib/catalog";
 import { addToCart, setCartOpen, useActiveProducts, useProduct, useProducts, useProductsState } from "@/lib/store";
 import { ProductSkeleton } from "./Skeletons";
@@ -109,10 +110,8 @@ export function ProductView({ slug }: { slug: string }) {
               <p className="eyebrow">{category?.name}</p>
               <h1 className="mt-3 font-serif text-4xl leading-tight font-light lg:text-5xl">{product.name}</h1>
               <p className="mt-5 text-2xl">
-                {formatPrice(price)}
-                {separatePrice > price && (
-                  <span className="ml-3 text-base text-stone line-through">{formatPrice(separatePrice)}</span>
-                )}
+                {/* On sale: the regular price struck through; a set: what the pieces cost separately */}
+                <PriceTag now={price} was={Math.max(regularPriceFor(product, sizeOption?.id), separatePrice)} />
               </p>
               {size && <p className="mt-2 text-sm text-stone">{size}</p>}
 
@@ -222,7 +221,7 @@ export function ProductView({ slug }: { slug: string }) {
                         <span className="block text-xs tracking-[0.2em] text-stone uppercase">Also sold as a {bundleLabel(s).toLowerCase()}</span>
                         {s.name}
                       </span>
-                      <span>{formatPrice(s.price)}</span>
+                      <PriceTag now={lowestPrice(s)} was={s.price} />
                     </Link>
                   ))}
                 </div>
@@ -254,7 +253,7 @@ export function ProductView({ slug }: { slug: string }) {
                       {sizes.length > 0
                         ? sizes.map((o) => (
                             <p key={o.id} className={o.id === sizeOption?.id ? "text-ink" : ""}>
-                              {o.label}{formatSize(o.size) && <> — {formatSize(o.size)}</>} · {formatPrice(o.price)}
+                              {o.label}{formatSize(o.size) && <> — {formatSize(o.size)}</>} · <PriceTag now={priceFor(product, o.id)} was={o.price} />
                             </p>
                           ))
                         : size && <p className="text-ink">{size}</p>}

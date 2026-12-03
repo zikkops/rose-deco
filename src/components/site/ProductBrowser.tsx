@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, Grid3x3, LayoutGrid, SlidersHorizontal, X } from "lucide-react";
 import { ProductCard } from "./ProductCard";
-import { categories, inCategory, isReadyNow, subcategoriesOf, topCategories } from "@/lib/catalog";
+import { categories, inCategory, isReadyNow, lowestPrice, subcategoriesOf, topCategories, type Product } from "@/lib/catalog";
 import { useActiveProducts, useProductsState } from "@/lib/store";
 import { CardsSkeleton } from "./Skeletons";
 
@@ -22,6 +22,9 @@ const priceBands = [
   { id: "150-300", label: "$150 – $300", min: 151, max: 300 },
   { id: "300", label: "Over $300", min: 301, max: Infinity },
 ];
+
+/** Price filters use what the customer pays (the sale price when on sale). */
+const inBand = (p: Product, b: (typeof priceBands)[number]) => lowestPrice(p) >= b.min && lowestPrice(p) <= b.max;
 
 type Availability = "all" | "ready" | "out";
 
@@ -65,7 +68,7 @@ export function ProductBrowser({ category }: { category?: string }) {
   const results = useMemo(() => {
     const list = products.filter((p) => {
       if (filters.categories.length && !filters.categories.some((c) => inCategory(c, p.category))) return false;
-      if (filters.prices.length && !priceBands.some((b) => filters.prices.includes(b.id) && p.price >= b.min && p.price <= b.max)) return false;
+      if (filters.prices.length && !priceBands.some((b) => filters.prices.includes(b.id) && inBand(p, b))) return false;
       if (filters.materials.length && !filters.materials.includes(p.material)) return false;
       if (filters.colors.length && !p.colors.some((c) => filters.colors.includes(c.name))) return false;
       if (filters.availability === "ready" && !isReadyNow(p)) return false;
@@ -73,8 +76,8 @@ export function ProductBrowser({ category }: { category?: string }) {
       return true;
     });
     const sorted = [...list];
-    if (sort === "price-asc") sorted.sort((a, b) => a.price - b.price);
-    if (sort === "price-desc") sorted.sort((a, b) => b.price - a.price);
+    if (sort === "price-asc") sorted.sort((a, b) => lowestPrice(a) - lowestPrice(b));
+    if (sort === "price-desc") sorted.sort((a, b) => lowestPrice(b) - lowestPrice(a));
     if (sort === "newest") sorted.sort((a, b) => Number(b.isNew) - Number(a.isNew) || b.createdAt - a.createdAt);
     if (sort === "featured") sorted.sort((a, b) => Number(b.featured) - Number(a.featured));
     return sorted;
@@ -146,7 +149,7 @@ export function ProductBrowser({ category }: { category?: string }) {
           <Check
             key={b.id}
             label={b.label}
-            count={products.filter((p) => p.price >= b.min && p.price <= b.max).length}
+            count={products.filter((p) => inBand(p, b)).length}
             checked={filters.prices.includes(b.id)}
             onChange={() => setFilters((f) => ({ ...f, prices: toggle(f.prices, b.id) }))}
           />

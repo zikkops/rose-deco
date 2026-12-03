@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Image from "next/image";
+import { CategoryImage } from "@/components/site/CategoryImage";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProductBrowser } from "@/components/site/ProductBrowser";
@@ -27,7 +27,7 @@ export default async function CategoryPage({ params }: PageProps<"/categories/[s
   return (
     <>
       <section className="relative flex h-[42vh] min-h-[340px] items-end overflow-hidden">
-        <Image src={c.image} alt={c.name} fill priority sizes="100vw" className="object-cover" />
+        <CategoryImage category={c} alt={c.name} fill priority sizes="100vw" className="object-cover" />
         <div className="absolute inset-0 bg-gradient-to-t from-ink/70 via-ink/25 to-ink/10" />
         <div className="container-lux relative pb-12 text-ivory">
           <nav className="text-xs text-ivory/70">

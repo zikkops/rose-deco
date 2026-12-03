@@ -8,7 +8,8 @@ import { EmptyCatalogBanner } from "./EmptyCatalogBanner";
 import { QtyStepper } from "./QtyStepper";
 import { StockPill } from "./StatusBadge";
 import { SmartImage } from "@/components/SmartImage";
-import { formatPrice, getCategory, inCategory, subcategoriesOf, topCategories, hasPriceRange, isBundle, productSizes, isReadyNow, totalStock } from "@/lib/catalog";
+import { PriceTag } from "@/components/site/PriceTag";
+import { lowestPrice, getCategory, inCategory, subcategoriesOf, topCategories, hasPriceRange, isBundle, productSizes, isReadyNow, totalStock } from "@/lib/catalog";
 import { setColorQuantity, setProductActive, setProductSetOnly, useProducts } from "@/lib/store";
 
 export function ProductsAdmin() {
@@ -109,7 +110,7 @@ export function ProductsAdmin() {
                       </td>
                       <td className="px-4 py-3 text-taupe">{getCategory(p.category)?.name ?? p.category}</td>
                       <td className="px-4 py-3 tabular-nums">
-                        {hasPriceRange(p) && "From "}{formatPrice(p.price)}
+                        <PriceTag now={lowestPrice(p)} was={p.price} from={hasPriceRange(p)} />
                         {productSizes(p).length > 0 && <p className="text-xs text-stone">{productSizes(p).map((o) => o.label).join(" · ")}</p>}
                       </td>
                       <td className="px-4 py-3">

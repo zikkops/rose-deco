@@ -28,7 +28,7 @@ export type SizeUnit = "cm" | "m";
 export type Size = { unit: SizeUnit; width?: number; height?: number; depth?: number; diameter?: number };
 
 /** One size a product is sold in, with its own measurements and price (stock is shared per colour). */
-export type SizeOption = { id: string; label: string; size?: Size; price: number };
+export type SizeOption = { id: string; label: string; size?: Size; price: number; /** Price while the product is on sale */ salePrice?: number };
 
 /** One piece in a bundle: `qty` of another product (e.g. 2 × Single side table), in one of its sizes. */
 export type BundlePiece = { productId: string; qty: number; sizeId?: string };
@@ -42,6 +42,9 @@ export type Product = {
   name: string;
   category: string;
   price: number;
+  /** On sale: customers pay `salePrice` (or each size's `salePrice`) and see the regular price struck through. */
+  onSale?: boolean;
+  salePrice?: number;
   description: string;
   details: string[];
   /** Extra size notes (free text), shown under the measurements */
@@ -149,6 +152,8 @@ export const lifestyle = {
 };
 
 export const getCategory = (slug: string) => categories.find((x) => x.slug === slug);
+/** A category's photo: the one the admin uploaded (Admin → Categories), else the built-in one. */
+export const categoryImage = (c: Category, overrides: Record<string, string>) => overrides[c.slug] || c.image;
 /** Main categories (no parent) — what the menus and category grids show. */
 export const topCategories = categories.filter((c) => !c.parent);
 /** The subcategories under a category ([] when it has none). */
@@ -189,8 +194,23 @@ export function formatSize(s?: Size): string {
 export const productSizes = (p: Pick<Product, "sizes">) => p.sizes ?? [];
 export const findSize = (p: Pick<Product, "sizes">, sizeId?: string) =>
   productSizes(p).find((s) => s.id === sizeId) ?? productSizes(p)[0];
-/** Price of a product in one of its sizes. */
-export const priceFor = (p: Product, sizeId?: string) => findSize(p, sizeId)?.price ?? p.price;
+/** Regular (not sale) price of a product in one of its sizes. */
+export const regularPriceFor = (p: Product, sizeId?: string) => findSize(p, sizeId)?.price ?? p.price;
+/** Sale price of a product in one of its sizes, when it's on sale and cheaper than the regular price. */
+export function salePriceFor(p: Product, sizeId?: string): number | undefined {
+  if (!p.onSale) return undefined;
+  const option = findSize(p, sizeId);
+  const sale = option ? option.salePrice : p.salePrice;
+  return sale && sale > 0 && sale < regularPriceFor(p, sizeId) ? sale : undefined;
+}
+/** What a customer pays for a product in one of its sizes (the sale price when on sale). */
+export const priceFor = (p: Product, sizeId?: string) => salePriceFor(p, sizeId) ?? regularPriceFor(p, sizeId);
+/** Is at least one size actually discounted right now? */
+export const isOnSale = (p: Product) =>
+  productSizes(p).length ? productSizes(p).some((o) => salePriceFor(p, o.id) !== undefined) : salePriceFor(p) !== undefined;
+/** Lowest price a customer can pay (for "From $X", sorting and price filters). */
+export const lowestPrice = (p: Product) =>
+  productSizes(p).length ? Math.min(...productSizes(p).map((o) => priceFor(p, o.id))) : priceFor(p);
 /** Measurements of a product in one of its sizes. */
 export const sizeFor = (p: Product, sizeId?: string) => (productSizes(p).length ? findSize(p, sizeId)?.size : p.size);
 /** Several sizes at different prices → shown as "From $X". */

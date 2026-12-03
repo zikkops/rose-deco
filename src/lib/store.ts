@@ -231,7 +231,48 @@ export const setColorQuantity = (productId: string, colorId: string, quantity: n
     colors: p.colors.map((c) => (c.id === colorId ? { ...c, quantity: q } : c)),
   });
 };
+// ——— Category photos chosen by the admin (settings/categories → { images: { [slug]: url } })
 
+type CategoryImagesState = { images: Record<string, string>; loaded: boolean };
+const NO_CATEGORY_IMAGES: CategoryImagesState = { images: {}, loaded: false };
+const categoryImagesState = createState<CategoryImagesState>(NO_CATEGORY_IMAGES, NO_CATEGORY_IMAGES);
+const categoryImagesDoc = () => doc(db, "settings", "categories");
+let categoryImagesUsers = 0;
+let stopCategoryImages: (() => void) | null = null;
+
+const subscribeCategoryImages = (l: Listener) => {
+  const off = categoryImagesState.subscribe(l);
+  if (categoryImagesUsers++ === 0)
+    stopCategoryImages = onSnapshot(
+      categoryImagesDoc(),
+      (snap) => categoryImagesState.set({ images: (snap.data()?.images as Record<string, string>) ?? {}, loaded: true }),
+      (err) => {
+        console.error("[firestore:settings/categories]", err);
+        categoryImagesState.set({ images: {}, loaded: true }); // fall back to the built-in photos
+      },
+    );
+  return () => {
+    off();
+    if (--categoryImagesUsers === 0) {
+      stopCategoryImages?.();
+      stopCategoryImages = null;
+    }
+  };
+};
+
+/** { images, loaded } — wait for `loaded` so the built-in photo doesn't flash before the admin's one. */
+export const useCategoryImages = () =>
+  useSyncExternalStore(subscribeCategoryImages, categoryImagesState.get, categoryImagesState.server);
+
+/** Admin: set a category's photo (`null` = back to the built-in one), then delete the old upload if nothing uses it. */
+export async function setCategoryImage(slug: string, url: string | null) {
+  const previous = categoryImagesState.get().images[slug];
+  const images = { ...categoryImagesState.get().images };
+  if (url) images[slug] = url;
+  else delete images[slug];
+  await setDoc(categoryImagesDoc(), { images });
+  if (previous && previous !== url && !Object.values(images).includes(previous)) void releaseImages([previous], "");
+}
 
 // ——— Cart (per visitor, localStorage)
 

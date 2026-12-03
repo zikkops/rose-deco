@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { SmartImage } from "@/components/SmartImage";
 import { StockTag } from "./StockTag";
-import { bundleLabel, colorImage, formatPrice, getCategory, hasPriceRange, isBundle, isReadyNow, type Product } from "@/lib/catalog";
+import { PriceTag } from "./PriceTag";
+import { bundleLabel, colorImage, getCategory, hasPriceRange, isBundle, isOnSale, isReadyNow, lowestPrice, type Product } from "@/lib/catalog";
 
 export function ProductCard({ product }: { product: Product }) {
   // Hovering a colour swatch shows that colour's photo
@@ -36,6 +37,9 @@ export function ProductCard({ product }: { product: Product }) {
           {isBundle(product) && (
             <span className="bg-ink px-2.5 py-1 text-[10px] tracking-[0.18em] text-ivory uppercase">{bundleLabel(product)}</span>
           )}
+          {isOnSale(product) && (
+            <span className="bg-danger px-2.5 py-1 text-[10px] tracking-[0.18em] text-ivory uppercase">Sale</span>
+          )}
           {product.isNew && (
             <span className="bg-ivory px-2.5 py-1 text-[10px] tracking-[0.18em] uppercase">New</span>
           )}
@@ -46,7 +50,9 @@ export function ProductCard({ product }: { product: Product }) {
           <h3 className="font-serif text-lg leading-tight sm:text-xl">{product.name}</h3>
           <p className="mt-1 text-xs text-stone">{getCategory(product.category)?.name}</p>
         </div>
-        <p className="text-sm whitespace-nowrap">{hasPriceRange(product) && "From "}{formatPrice(product.price)}</p>
+        <p className="text-sm whitespace-nowrap">
+          <PriceTag now={lowestPrice(product)} was={product.price} from={hasPriceRange(product)} />
+        </p>
       </div>
       {product.colors.length > 0 && (
         <div className="mt-2 flex gap-1.5" onMouseLeave={() => setHoverImage(null)}>

@@ -8,6 +8,7 @@ import { subcategoriesOf, topCategories } from "@/lib/catalog";
 import { setCartOpen, useCartDetails } from "@/lib/store";
 import { Logo } from "@/components/Logo";
 import { CartDrawer } from "./CartDrawer";
+import { CategoryImage } from "./CategoryImage";
 
 const nav = [
   { href: "/", label: "Home" },
@@ -110,12 +111,13 @@ export function Header() {
             {topCategories.map((c) => (
               <div key={c.slug}>
                 <Link href={`/categories/${c.slug}`} className="group block">
-                  <div className="aspect-square overflow-hidden bg-linen">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={c.image.replace("w=1200", "w=400")}
+                  <div className="relative aspect-square overflow-hidden bg-linen">
+                    <CategoryImage
+                      category={c}
                       alt=""
-                      className="size-full object-cover transition-transform duration-700 group-hover:scale-105"
+                      fill
+                      sizes="20vw"
+                      className="object-cover transition-transform duration-700 group-hover:scale-105"
                     />
                   </div>
                   <p className="mt-3 font-serif text-lg">{c.name}</p>

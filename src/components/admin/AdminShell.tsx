@@ -12,6 +12,7 @@ import {
   Layers,
   Package,
   Settings,
+  Shapes,
   ShoppingCart,
   X,
 } from "lucide-react";
@@ -22,6 +23,7 @@ const links = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
   { href: "/admin/products", label: "Products", icon: Package },
   { href: "/admin/sets", label: "Sets / Bundles", icon: Layers },
+  { href: "/admin/categories", label: "Categories", icon: Shapes },
   { href: "/admin/orders", label: "Orders", icon: ShoppingCart, badge: "orders" as const },
   { href: "/admin/messages", label: "Messages", icon: Mail, badge: "messages" as const },
   { href: "/admin/settings", label: "Settings", icon: Settings },

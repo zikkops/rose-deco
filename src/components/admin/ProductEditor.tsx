@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, ExternalLink, ImagePlus, Link2, Loader2, Plus, Search, Trash2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ExternalLink, ImagePlus, Link2, Loader2, Plus, Search, Tag, Trash2, X } from "lucide-react";
 import { QtyStepper } from "./QtyStepper";
 import { StockPill } from "./StatusBadge";
 import { SmartImage } from "@/components/SmartImage";
@@ -33,7 +33,7 @@ const timestamp = () => Date.now();
 
 /** Size inputs as typed (strings), before they're turned into numbers. */
 type SizeForm = { round: boolean; unit: SizeUnit; width: string; height: string; depth: string; diameter: string };
-type SizeRow = { id: string; label: string; price: string; form: SizeForm };
+type SizeRow = { id: string; label: string; price: string; salePrice: string; form: SizeForm };
 
 const toSizeForm = (s?: Size, unit: SizeUnit = "cm"): SizeForm => {
   const str = (v?: number) => (v ? String(v) : "");
@@ -77,13 +77,17 @@ function EditorForm({ initial, existing, isSet }: { initial?: Product; existing:
   const [name, setName] = useState(initial?.name ?? "");
   const [category, setCategory] = useState(initial?.category ?? categories[0].slug);
   const [price, setPrice] = useState(initial ? String(initial.price) : "");
+  const [onSale, setOnSale] = useState(initial?.onSale ?? false);
+  const [salePrice, setSalePrice] = useState(initial?.salePrice ? String(initial.salePrice) : "");
   const [description, setDescription] = useState(initial?.description ?? "");
   const [details, setDetails] = useState(initial?.details.join("\n") ?? "");
   const [dimensions, setDimensions] = useState(initial?.dimensions ?? "");
   const [size, setSize] = useState(() => toSizeForm(initial?.size));
   const [multi, setMulti] = useState(!isSet && productSizes(initial ?? {}).length > 0);
   const [sizeRows, setSizeRows] = useState<SizeRow[]>(() =>
-    productSizes(initial ?? {}).map((o) => ({ id: o.id, label: o.label, price: String(o.price), form: toSizeForm(o.size) })),
+    productSizes(initial ?? {}).map((o) => ({
+      id: o.id, label: o.label, price: String(o.price), salePrice: o.salePrice ? String(o.salePrice) : "", form: toSizeForm(o.size),
+    })),
   );
   const [pieces, setPieces] = useState<BundlePiece[]>(initial?.bundle ?? []);
   const [material, setMaterial] = useState(initial?.material ?? "");
@@ -103,7 +107,7 @@ function EditorForm({ initial, existing, isSet }: { initial?: Product; existing:
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   // Unsaved-changes tracking: compare the form with what was last saved
-  const snapshot = JSON.stringify({ name, category, price, description, details, dimensions, size, multi, sizeRows, pieces, material, images, colors, active, featured, isNewTag, setOnly });
+  const snapshot = JSON.stringify({ name, category, price, onSale, salePrice, description, details, dimensions, size, multi, sizeRows, pieces, material, images, colors, active, featured, isNewTag, setOnly });
   const [savedSnapshot, setSavedSnapshot] = useState(snapshot);
   const dirty = snapshot !== savedSnapshot;
 
@@ -204,8 +208,8 @@ function EditorForm({ initial, existing, isSet }: { initial?: Product; existing:
     // Start from the current size & price, plus an empty second size
     if (on && sizeRows.length === 0)
       setSizeRows([
-        { id: uid(), label: "", price, form: size },
-        { id: uid(), label: "", price: "", form: toSizeForm(undefined, size.unit) },
+        { id: uid(), label: "", price, salePrice, form: size },
+        { id: uid(), label: "", price: "", salePrice: "", form: toSizeForm(undefined, size.unit) },
       ]);
   };
 
@@ -227,10 +231,25 @@ function EditorForm({ initial, existing, isSet }: { initial?: Product; existing:
         if (sizeOptions.some((o) => o.label.toLowerCase() === label.toLowerCase())) return setError(`There are two sizes called “${label}”.`);
         const p = Number(r.price);
         if (!r.price.trim() || !validPrice(p)) return setError(`Please add a valid price for “${label}”.`);
+        const sale = Number(r.salePrice);
+        if (onSale && r.salePrice.trim() && !(sale > 0 && sale < p))
+          return setError(`The sale price for “${label}” must be lower than its price.`);
         const measured = fromSizeForm(r.form);
-        sizeOptions.push({ id: r.id, label, price: p, ...(formatSize(measured) ? { size: measured } : {}) });
+        sizeOptions.push({
+          id: r.id, label, price: p,
+          ...(r.salePrice.trim() && sale > 0 ? { salePrice: sale } : {}),
+          ...(formatSize(measured) ? { size: measured } : {}),
+        });
       }
-    } else if (!validPrice(priceNum)) return setError("Please add a valid price.");
+      if (onSale && !sizeOptions.some((o) => o.salePrice))
+        return setError("Add a sale price to at least one size, or end the sale.");
+    } else {
+      if (!validPrice(priceNum)) return setError("Please add a valid price.");
+      const sale = Number(salePrice);
+      if (onSale && !(salePrice.trim() && sale > 0 && sale < priceNum))
+        return setError("Add a sale price lower than the regular price, or end the sale.");
+    }
+    const saleNum = Number(salePrice);
     const photo = (src?: string) => (src && images.includes(src) ? src : undefined);
     const cleanPieces: BundlePiece[] = [];
     for (const b of pieces) {
@@ -269,6 +288,9 @@ function EditorForm({ initial, existing, isSet }: { initial?: Product; existing:
       name: name.trim(),
       category,
       price: sizeOptions ? Math.min(...sizeOptions.map((o) => o.price)) : priceNum,
+      // Sale prices are kept when the sale ends, so it can be switched back on later
+      onSale: onSale || undefined,
+      salePrice: !sizeOptions && saleNum > 0 ? saleNum : undefined,
       description: description.trim(),
       details: details.split("\n").map((d) => d.trim()).filter(Boolean),
       dimensions: dimensions.trim(),
@@ -428,6 +450,12 @@ function EditorForm({ initial, existing, isSet }: { initial?: Product; existing:
                         <label className="label-admin" htmlFor={`size-price-${r.id}`}>Price (USD) *</label>
                         <input id={`size-price-${r.id}`} type="number" min={0} step="1" className="input-admin" value={r.price} onChange={(e) => updateRow(i, { price: e.target.value })} />
                       </div>
+                      {onSale && (
+                        <div className="w-28">
+                          <label className="label-admin text-danger" htmlFor={`size-sale-${r.id}`}>Sale price</label>
+                          <input id={`size-sale-${r.id}`} type="number" min={0} step="1" className="input-admin border-danger/40" value={r.salePrice} onChange={(e) => updateRow(i, { salePrice: e.target.value })} placeholder="—" />
+                        </div>
+                      )}
                       <button type="button" onClick={() => setSizeRows(sizeRows.filter((_, j) => j !== i))} className="p-2.5 text-stone hover:text-danger" aria-label="Remove size">
                         <Trash2 className="size-4" />
                       </button>
@@ -440,7 +468,7 @@ function EditorForm({ initial, existing, isSet }: { initial?: Product; existing:
                 ))}
                 <button
                   type="button"
-                  onClick={() => setSizeRows([...sizeRows, { id: uid(), label: "", price: "", form: toSizeForm(undefined, sizeRows.at(-1)?.form.unit) }])}
+                  onClick={() => setSizeRows([...sizeRows, { id: uid(), label: "", price: "", salePrice: "", form: toSizeForm(undefined, sizeRows.at(-1)?.form.unit) }])}
                   className="flex items-center gap-1.5 rounded-md border border-sand px-3 py-1.5 text-xs hover:border-ink"
                 >
                   <Plus className="size-3.5" /> Add size
@@ -604,14 +632,44 @@ function EditorForm({ initial, existing, isSet }: { initial?: Product; existing:
 
         <div className="min-w-0 space-y-4">
           <section className="card-admin space-y-4 p-5">
-            <h2 className="font-medium">Pricing &amp; category</h2>
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="font-medium">Pricing &amp; category</h2>
+              <button
+                type="button"
+                onClick={() => setOnSale(!onSale)}
+                aria-pressed={onSale}
+                className={`flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs transition ${
+                  onSale ? "border-danger bg-danger text-ivory hover:opacity-90" : "border-sand hover:border-danger hover:text-danger"
+                }`}
+              >
+                <Tag className="size-3.5" /> {onSale ? "On sale — end sale" : "Put on sale"}
+              </button>
+            </div>
             {multi ? (
-              <p className="text-sm text-stone">Prices are set per size (under Sizes). The shop shows &ldquo;From&rdquo; the lowest one.</p>
+              <p className="text-sm text-stone">
+                Prices are set per size (under Sizes). The shop shows &ldquo;From&rdquo; the lowest one.
+                {onSale && <span className="text-danger"> Add a sale price next to each size that&apos;s discounted.</span>}
+              </p>
             ) : (
-              <div>
-                <label className="label-admin" htmlFor="price">Price (USD) *</label>
-                <input id="price" type="number" min={0} step="1" className="input-admin" value={price} onChange={(e) => setPrice(e.target.value)} />
+              <div className="flex gap-3">
+                <div className="flex-1">
+                  <label className="label-admin" htmlFor="price">{onSale ? "Regular price (USD) *" : "Price (USD) *"}</label>
+                  <input id="price" type="number" min={0} step="1" className="input-admin" value={price} onChange={(e) => setPrice(e.target.value)} />
+                </div>
+                {onSale && (
+                  <div className="flex-1">
+                    <label className="label-admin text-danger" htmlFor="sale-price">Sale price (USD) *</label>
+                    <input id="sale-price" type="number" min={0} step="1" className="input-admin border-danger/40" value={salePrice} onChange={(e) => setSalePrice(e.target.value)} autoFocus={!salePrice} />
+                  </div>
+                )}
               </div>
+            )}
+            {onSale && !multi && Number(salePrice) > 0 && Number(salePrice) < Number(price) && (
+              <p className="text-xs text-stone">
+                Shown on the website as{" "}
+                <s>{formatPrice(Number(price))}</s> <span className="text-danger">{formatPrice(Number(salePrice))}</span>
+                {" "}· {Math.round((1 - Number(salePrice) / Number(price)) * 100)}% off
+              </p>
             )}
             <div>
               <label className="label-admin" htmlFor="cat">Category</label>
