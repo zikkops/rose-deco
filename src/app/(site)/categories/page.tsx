@@ -3,11 +3,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { ProductBrowser } from "@/components/site/ProductBrowser";
-import { categories } from "@/lib/catalog";
+import { topCategories } from "@/lib/catalog";
 
 export const metadata: Metadata = {
   title: "Categories",
-  description: "Home décor, side tables, coffee tables, cushions, games, poufs and bling — designed and produced in Lebanon.",
+  description: "Home décor, furniture (side tables, coffee tables, poufs, armchairs), cushions, games and bling — designed and produced in Lebanon.",
 };
 
 export default function CategoriesPage() {
@@ -29,15 +29,15 @@ export default function CategoriesPage() {
       </section>
 
       <section className="container-lux pb-16">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-7 lg:gap-4">
-          {categories.map((c) => (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 lg:gap-4">
+          {topCategories.map((c) => (
             <Link key={c.slug} href={`/categories/${c.slug}`} className="group">
               <div className="relative aspect-square overflow-hidden bg-linen">
                 <Image
                   src={c.image}
                   alt={c.name}
                   fill
-                  sizes="(min-width: 1024px) 14vw, (min-width: 640px) 33vw, 50vw"
+                  sizes="(min-width: 1024px) 20vw, (min-width: 640px) 33vw, 50vw"
                   className="object-cover transition-transform duration-700 group-hover:scale-105"
                 />
               </div>

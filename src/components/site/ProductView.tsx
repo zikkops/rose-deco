@@ -64,6 +64,11 @@ export function ProductView({ slug }: { slug: string }) {
         <nav className="mb-8 text-xs text-stone">
           <Link href="/" className="hover:text-ink">Home</Link> /{" "}
           <Link href="/categories" className="hover:text-ink">Categories</Link> /{" "}
+          {category?.parent && getCategory(category.parent) && (
+            <>
+              <Link href={`/categories/${category.parent}`} className="hover:text-ink">{getCategory(category.parent)!.name}</Link> /{" "}
+            </>
+          )}
           {category && (
             <>
               <Link href={`/categories/${category.slug}`} className="hover:text-ink">{category.name}</Link> /{" "}

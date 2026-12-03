@@ -15,6 +15,8 @@ import {
   getCategory,
   isBundle,
   priceFor,
+  subcategoriesOf,
+  topCategories,
   productSizes,
   slugify,
   type BundlePiece,
@@ -614,9 +616,17 @@ function EditorForm({ initial, existing, isSet }: { initial?: Product; existing:
             <div>
               <label className="label-admin" htmlFor="cat">Category</label>
               <select id="cat" className="input-admin" value={category} onChange={(e) => setCategory(e.target.value)}>
-                {categories.map((c) => (
-                  <option key={c.slug} value={c.slug}>{c.name}</option>
-                ))}
+                {topCategories.map((c) =>
+                  subcategoriesOf(c.slug).length ? (
+                    <optgroup key={c.slug} label={c.name}>
+                      {subcategoriesOf(c.slug).map((s) => (
+                        <option key={s.slug} value={s.slug}>{s.name}</option>
+                      ))}
+                    </optgroup>
+                  ) : (
+                    <option key={c.slug} value={c.slug}>{c.name}</option>
+                  ),
+                )}
               </select>
             </div>
           </section>

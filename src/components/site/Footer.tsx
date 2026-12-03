@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { categories } from "@/lib/catalog";
+import { topCategories } from "@/lib/catalog";
 import { Logo } from "@/components/Logo";
 import { brand } from "@/lib/brand";
 
@@ -33,7 +33,7 @@ export function Footer() {
           <div>
             <p className="eyebrow mb-5 text-accent-light">Categories</p>
             <ul className="space-y-3 text-sm">
-              {categories.map((c) => (
+              {topCategories.map((c) => (
                 <li key={c.slug}>
                   <Link href={`/categories/${c.slug}`} className="hover:text-ivory">
                     {c.name}

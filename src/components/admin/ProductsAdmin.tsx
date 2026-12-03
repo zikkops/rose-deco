@@ -8,7 +8,7 @@ import { EmptyCatalogBanner } from "./EmptyCatalogBanner";
 import { QtyStepper } from "./QtyStepper";
 import { StockPill } from "./StatusBadge";
 import { SmartImage } from "@/components/SmartImage";
-import { categories, formatPrice, getCategory, hasPriceRange, isBundle, productSizes, isReadyNow, totalStock } from "@/lib/catalog";
+import { formatPrice, getCategory, inCategory, subcategoriesOf, topCategories, hasPriceRange, isBundle, productSizes, isReadyNow, totalStock } from "@/lib/catalog";
 import { setColorQuantity, setProductActive, setProductSetOnly, useProducts } from "@/lib/store";
 
 export function ProductsAdmin() {
@@ -24,7 +24,7 @@ export function ProductsAdmin() {
     () =>
       products.filter((p) => {
         if (q && !p.name.toLowerCase().includes(q.toLowerCase())) return false;
-        if (cat !== "all" && p.category !== cat) return false;
+        if (cat !== "all" && !inCategory(cat, p.category)) return false;
         if (stock === "ready" && !isReadyNow(p)) return false;
         if (stock === "out" && isReadyNow(p)) return false;
         if (stock === "hidden" && p.active) return false;
@@ -57,8 +57,8 @@ export function ProductsAdmin() {
           </div>
           <select value={cat} onChange={(e) => setCat(e.target.value)} className="input-admin sm:w-48" aria-label="Category">
             <option value="all">All categories</option>
-            {categories.map((c) => (
-              <option key={c.slug} value={c.slug}>{c.name}</option>
+            {topCategories.flatMap((c) => [c, ...subcategoriesOf(c.slug)]).map((c) => (
+              <option key={c.slug} value={c.slug}>{c.parent ? `   ${c.name}` : c.name}</option>
             ))}
           </select>
           <select value={stock} onChange={(e) => setStock(e.target.value)} className="input-admin sm:w-44" aria-label="Stock">

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Menu, ShoppingBag, X } from "lucide-react";
-import { categories } from "@/lib/catalog";
+import { subcategoriesOf, topCategories } from "@/lib/catalog";
 import { setCartOpen, useCartDetails } from "@/lib/store";
 import { Logo } from "@/components/Logo";
 import { CartDrawer } from "./CartDrawer";
@@ -106,20 +106,31 @@ export function Header() {
               : "invisible -translate-y-2 opacity-0"
           }`}
         >
-          <div className="container-lux grid grid-cols-7 gap-5 py-8">
-            {categories.map((c) => (
-              <Link key={c.slug} href={`/categories/${c.slug}`} className="group">
-                <div className="aspect-square overflow-hidden bg-linen">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={c.image.replace("w=1200", "w=400")}
-                    alt=""
-                    className="size-full object-cover transition-transform duration-700 group-hover:scale-105"
-                  />
-                </div>
-                <p className="mt-3 font-serif text-lg">{c.name}</p>
-                <p className="text-xs text-stone">{c.tagline}</p>
-              </Link>
+          <div className="container-lux grid grid-cols-5 gap-5 py-8">
+            {topCategories.map((c) => (
+              <div key={c.slug}>
+                <Link href={`/categories/${c.slug}`} className="group block">
+                  <div className="aspect-square overflow-hidden bg-linen">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={c.image.replace("w=1200", "w=400")}
+                      alt=""
+                      className="size-full object-cover transition-transform duration-700 group-hover:scale-105"
+                    />
+                  </div>
+                  <p className="mt-3 font-serif text-lg">{c.name}</p>
+                  <p className="text-xs text-stone">{c.tagline}</p>
+                </Link>
+                {subcategoriesOf(c.slug).length > 0 && (
+                  <ul className="mt-3 space-y-1.5 border-t border-sand/70 pt-3 text-sm text-taupe">
+                    {subcategoriesOf(c.slug).map((s) => (
+                      <li key={s.slug}>
+                        <Link href={`/categories/${s.slug}`} className="hover:text-ink">{s.name}</Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             ))}
           </div>
         </div>
@@ -157,11 +168,11 @@ export function Header() {
           </nav>
           <div className="mt-6 border-t border-sand pt-6">
             <p className="eyebrow mb-3">Categories</p>
-            {categories.map((c) => (
+            {topCategories.flatMap((c) => [c, ...subcategoriesOf(c.slug)]).map((c) => (
               <Link
                 key={c.slug}
                 href={`/categories/${c.slug}`}
-                className="block py-1.5 text-sm text-taupe"
+                className={`block py-1.5 text-sm text-taupe ${c.parent ? "pl-4 text-stone" : ""}`}
               >
                 {c.name}
               </Link>

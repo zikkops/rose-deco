@@ -9,6 +9,8 @@ export type Category = {
   tagline: string;
   description: string;
   image: string;
+  /** Set on a subcategory: the slug of the category it sits under (e.g. "furniture"). */
+  parent?: string;
 };
 
 export type ColorVariant = {
@@ -72,11 +74,19 @@ export const categories: Category[] = [
     image: img("1759936236914-e8b1ac061030"),
   },
   {
+    slug: "furniture",
+    name: "Furniture",
+    tagline: "Pieces to live with",
+    description: "Side tables, coffee tables, poufs and armchairs — occasional furniture in bold colours and honest materials.",
+    image: img("1615873968403-89e068629265"),
+  },
+  {
     slug: "side-tables",
     name: "Side Tables",
     tagline: "Small, statement pieces",
     description: "Occasional tables in bold colours and honest materials — next to a sofa, a bed or an armchair.",
     image: img("1611486212557-88be5ff6f941"),
+    parent: "furniture",
   },
   {
     slug: "coffee-tables",
@@ -84,6 +94,23 @@ export const categories: Category[] = [
     tagline: "The centre of the room",
     description: "Coffee tables in wood, glass and metal, designed to anchor a living space.",
     image: img("1713184367696-507ea9fe27b9"),
+    parent: "furniture",
+  },
+  {
+    slug: "poufs",
+    name: "Poufs",
+    tagline: "Extra seating, extra style",
+    description: "Woven, velvet and leather poufs — a footrest, a seat or a side table when you need it.",
+    image: img("1787300597601-e26b4b0f4753"),
+    parent: "furniture",
+  },
+  {
+    slug: "armchairs",
+    name: "Armchairs",
+    tagline: "Sit back in style",
+    description: "Armchairs and accent chairs with sculpted shapes and rich upholstery.",
+    image: img("1615529182904-14819c35db37"),
+    parent: "furniture",
   },
   {
     slug: "cushions",
@@ -98,13 +125,6 @@ export const categories: Category[] = [
     tagline: "Play, beautifully",
     description: "Backgammon, chess and table games designed to be left out on display.",
     image: img("1743571029574-e70b76511c78"),
-  },
-  {
-    slug: "poufs",
-    name: "Poufs",
-    tagline: "Extra seating, extra style",
-    description: "Woven, velvet and leather poufs — a footrest, a seat or a side table when you need it.",
-    image: img("1787300597601-e26b4b0f4753"),
   },
   {
     slug: "bling",
@@ -129,6 +149,15 @@ export const lifestyle = {
 };
 
 export const getCategory = (slug: string) => categories.find((x) => x.slug === slug);
+/** Main categories (no parent) — what the menus and category grids show. */
+export const topCategories = categories.filter((c) => !c.parent);
+/** The subcategories under a category ([] when it has none). */
+export const subcategoriesOf = (slug: string) => categories.filter((c) => c.parent === slug);
+/** Categories a product can be filed under: everything except parents (Furniture → pick a subcategory). */
+export const productCategories = categories.filter((c) => !subcategoriesOf(c.slug).length);
+/** Does `slug` cover a product filed under `productCategory` (itself, or one of its subcategories)? */
+export const inCategory = (slug: string, productCategory: string) =>
+  productCategory === slug || getCategory(productCategory)?.parent === slug;
 
 export const formatPrice = (n: number) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n);

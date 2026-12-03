@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, Grid3x3, LayoutGrid, SlidersHorizontal, X } from "lucide-react";
 import { ProductCard } from "./ProductCard";
-import { categories, isReadyNow } from "@/lib/catalog";
+import { categories, inCategory, isReadyNow, subcategoriesOf, topCategories } from "@/lib/catalog";
 import { useActiveProducts, useProductsState } from "@/lib/store";
 import { CardsSkeleton } from "./Skeletons";
 
@@ -40,7 +40,11 @@ const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x
 export function ProductBrowser({ category }: { category?: string }) {
   const all = useActiveProducts();
   const { loaded } = useProductsState();
-  const products = useMemo(() => (category ? all.filter((p) => p.category === category) : all), [all, category]);
+  const products = useMemo(() => (category ? all.filter((p) => inCategory(category, p.category)) : all), [all, category]);
+  // Category filter: every category on the "all" page (subcategories indented), or a main category's subcategories
+  const catOptions = category
+    ? subcategoriesOf(category)
+    : topCategories.flatMap((c) => [c, ...subcategoriesOf(c.slug)]);
 
   const [filters, setFilters] = useState<Filters>(empty);
   const [sort, setSort] = useState<Sort>("featured");
@@ -60,7 +64,7 @@ export function ProductBrowser({ category }: { category?: string }) {
 
   const results = useMemo(() => {
     const list = products.filter((p) => {
-      if (filters.categories.length && !filters.categories.includes(p.category)) return false;
+      if (filters.categories.length && !filters.categories.some((c) => inCategory(c, p.category))) return false;
       if (filters.prices.length && !priceBands.some((b) => filters.prices.includes(b.id) && p.price >= b.min && p.price <= b.max)) return false;
       if (filters.materials.length && !filters.materials.includes(p.material)) return false;
       if (filters.colors.length && !p.colors.some((c) => filters.colors.includes(c.name))) return false;
@@ -97,13 +101,14 @@ export function ProductBrowser({ category }: { category?: string }) {
 
   const panel = (
     <div className="space-y-1">
-      {!category && (
+      {catOptions.length > 0 && (
         <FilterGroup title="Category">
-          {categories.map((c) => (
+          {catOptions.map((c) => (
             <Check
               key={c.slug}
               label={c.name}
-              count={products.filter((p) => p.category === c.slug).length}
+              indent={!category && !!c.parent}
+              count={products.filter((p) => inCategory(c.slug, p.category)).length}
               checked={filters.categories.includes(c.slug)}
               onChange={() => setFilters((f) => ({ ...f, categories: toggle(f.categories, c.slug) }))}
             />
@@ -309,9 +314,11 @@ function FilterGroup({ title, children }: { title: string; children: React.React
   );
 }
 
-function Check({ label, count, checked, onChange }: { label: string; count?: number; checked: boolean; onChange: () => void }) {
+function Check({
+  label, count, checked, onChange, indent,
+}: { label: string; count?: number; checked: boolean; onChange: () => void; indent?: boolean }) {
   return (
-    <label className="flex cursor-pointer items-center justify-between py-1.5 text-sm">
+    <label className={`flex cursor-pointer items-center justify-between py-1.5 text-sm ${indent ? "pl-6" : ""}`}>
       <span className="flex items-center gap-3">
         <input type="checkbox" checked={checked} onChange={onChange} className="size-3.5 accent-ink" />
         {label}
