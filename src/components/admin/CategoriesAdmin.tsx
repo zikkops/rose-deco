@@ -10,26 +10,32 @@ import { setCategoryImage, useCategoryImages } from "@/lib/store";
 
 export function CategoriesAdmin() {
   const { images, loaded } = useCategoryImages();
-  const groups = topCategories.map((c) => ({ main: c, subs: subcategoriesOf(c.slug) }));
+  // Main categories first, then one group per category that has subcategories
+  const groups = [
+    { title: "Main categories", items: topCategories },
+    ...topCategories
+      .filter((c) => subcategoriesOf(c.slug).length)
+      .map((c) => ({ title: `${c.name} subcategories`, items: subcategoriesOf(c.slug) })),
+  ];
 
   return (
     <>
       <PageHeader
         title="Categories"
-        subtitle="Change the photo shown for each category in the menu, on the Categories page and at the top of each category page."
+        subtitle="The photo shown for each category in the menu, on the Categories page and at the top of its page."
       />
       {!imageUploadReady() && (
         <p className="mb-4 rounded-md border border-warning/30 bg-warning/10 px-4 py-2.5 text-sm text-warning">
           Image hosting isn&apos;t connected, so photos can&apos;t be uploaded yet.
         </p>
       )}
-      <div className="space-y-6">
-        {groups.map(({ main, subs }) => (
-          <section key={main.slug}>
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <CategoryCard category={main} images={images} loaded={loaded} />
-              {subs.map((s) => (
-                <CategoryCard key={s.slug} category={s} images={images} loaded={loaded} parent={main.name} />
+      <div className="space-y-8">
+        {groups.map((g) => (
+          <section key={g.title}>
+            <h2 className="mb-3 text-xs font-medium tracking-[0.15em] text-stone uppercase">{g.title}</h2>
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
+              {g.items.map((c) => (
+                <CategoryCard key={c.slug} category={c} images={images} loaded={loaded} />
               ))}
             </div>
           </section>
@@ -39,13 +45,12 @@ export function CategoriesAdmin() {
   );
 }
 
-function CategoryCard({
-  category, images, loaded, parent,
-}: { category: Category; images: Record<string, string>; loaded: boolean; parent?: string }) {
+function CategoryCard({ category, images, loaded }: { category: Category; images: Record<string, string>; loaded: boolean }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState("");
   const custom = !!images[category.slug];
+  const busy = progress !== null;
 
   const onFile = async (file?: File) => {
     if (fileRef.current) fileRef.current.value = "";
@@ -72,54 +77,76 @@ function CategoryCard({
   };
 
   return (
-    <div className="card-admin overflow-hidden">
-      <div className="relative aspect-square bg-linen">
+    <div className="card-admin flex flex-col overflow-hidden">
+      <button
+        type="button"
+        disabled={busy || !imageUploadReady()}
+        onClick={() => fileRef.current?.click()}
+        className="group relative aspect-[4/3] bg-linen"
+        aria-label={`Change the ${category.name} photo`}
+      >
         {loaded && (
-          <SmartImage src={categoryImage(category, images)} alt={category.name} fill sizes="(min-width: 1280px) 20vw, (min-width: 640px) 45vw, 100vw" className="object-cover" />
+          <SmartImage
+            src={categoryImage(category, images)}
+            alt=""
+            fill
+            sizes="(min-width: 1536px) 18vw, (min-width: 1024px) 22vw, (min-width: 640px) 30vw, 50vw"
+            className="object-cover"
+          />
         )}
-        {progress !== null && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-ink/50 text-sm text-ivory">
-            <Loader2 className="size-5 animate-spin" />
-            Uploading… {Math.round(progress * 100)}%
-          </div>
-        )}
-        <span className="absolute top-2 left-2 rounded bg-white/90 px-2 py-0.5 text-[11px] text-taupe">
-          {custom ? "Your photo" : "Default photo"}
+        <span
+          className={`absolute inset-0 flex items-center justify-center gap-2 bg-ink/55 text-sm text-ivory transition-opacity ${
+            busy ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
+          }`}
+        >
+          {busy ? (
+            <><Loader2 className="size-4 animate-spin" /> {Math.round((progress ?? 0) * 100)}%</>
+          ) : (
+            <><ImageUp className="size-4" /> Change photo</>
+          )}
         </span>
-      </div>
-      <div className="space-y-3 p-4">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            {parent && <p className="text-[11px] text-stone">{parent} ›</p>}
-            <p className="font-medium">{category.name}</p>
-          </div>
-          <a href={`/categories/${category.slug}`} target="_blank" rel="noreferrer" className="p-1 text-stone hover:text-ink" aria-label={`View ${category.name} on site`}>
+        {custom && !busy && (
+          <span className="absolute top-2 left-2 rounded-full bg-ink px-2 py-0.5 text-[10px] text-ivory">Custom</span>
+        )}
+      </button>
+
+      <div className="flex flex-1 flex-col gap-3 p-3">
+        <div className="flex items-center justify-between gap-2">
+          <p className="truncate text-sm font-medium">{category.name}</p>
+          <a
+            href={`/categories/${category.slug}`}
+            target="_blank"
+            rel="noreferrer"
+            className="shrink-0 p-1 text-stone hover:text-ink"
+            aria-label={`View ${category.name} on the website`}
+          >
             <ExternalLink className="size-3.5" />
           </a>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="mt-auto flex gap-2">
           <button
             type="button"
-            disabled={progress !== null || !imageUploadReady()}
+            disabled={busy || !imageUploadReady()}
             onClick={() => fileRef.current?.click()}
-            className="flex items-center gap-1.5 rounded-md bg-ink px-3 py-1.5 text-xs text-ivory hover:bg-accent-dark disabled:opacity-50"
+            className="flex flex-1 items-center justify-center gap-1.5 rounded-md border border-sand px-3 py-1.5 text-xs hover:border-ink disabled:opacity-50"
           >
-            <ImageUp className="size-3.5" /> Change photo
+            <ImageUp className="size-3.5" /> Change
           </button>
           {custom && (
             <button
               type="button"
-              disabled={progress !== null}
+              disabled={busy}
               onClick={reset}
-              className="flex items-center gap-1.5 rounded-md border border-sand px-3 py-1.5 text-xs hover:border-ink disabled:opacity-50"
+              title="Go back to the default photo"
+              className="flex items-center gap-1.5 rounded-md border border-sand px-3 py-1.5 text-xs text-taupe hover:border-ink hover:text-ink disabled:opacity-50"
             >
-              <RotateCcw className="size-3.5" /> Use default
+              <RotateCcw className="size-3.5" /> Default
             </button>
           )}
         </div>
         {error && <p className="text-xs text-danger">{error}</p>}
-        <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
       </div>
+      <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
     </div>
   );
 }
