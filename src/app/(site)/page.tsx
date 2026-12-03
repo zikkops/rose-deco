@@ -3,8 +3,9 @@ import Link from "next/link";
 import { ArrowRight, AtSign, Gem, MapPin, Sparkles } from "lucide-react";
 import { ProductRail } from "@/components/site/ProductRail";
 import { brand } from "@/lib/brand";
-import { categories, lifestyle } from "@/lib/catalog";
+import { lifestyle, subcategoriesOf, topCategories } from "@/lib/catalog";
 
+// Minimal home page: one photo (the hero); everything else is type, or product photos from the catalogue.
 export default function HomePage() {
   return (
     <>
@@ -65,7 +66,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Categories */}
+      {/* Categories — text only */}
       <section className="container-lux py-20 lg:py-28">
         <div className="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-end">
           <div>
@@ -78,33 +79,37 @@ export default function HomePage() {
             View all categories
           </Link>
         </div>
-        <div className="mt-12 grid grid-cols-2 gap-4 lg:grid-cols-5 lg:gap-6">
-          {categories.map((c, i) => (
-            <Link
-              key={c.slug}
-              href={`/categories/${c.slug}`}
-              className={`group relative overflow-hidden bg-linen aspect-square ${i === 0 ? "col-span-2 row-span-2" : ""}`}
-            >
-              <Image
-                src={c.image}
-                alt={c.name}
-                fill
-                sizes={i === 0 ? "(min-width: 1024px) 40vw, 100vw" : "(min-width: 1024px) 20vw, 50vw"}
-                className="object-cover transition-transform duration-[1.2s] group-hover:scale-105"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-ink/60 via-transparent to-transparent" />
-              <div className="absolute inset-x-0 bottom-0 flex items-end justify-between p-4 text-ivory sm:p-5 lg:p-7">
-                <div>
-                  <p className="hidden text-[10px] tracking-[0.25em] text-ivory/70 uppercase sm:block">
-                    {c.tagline}
-                  </p>
-                  <h3 className="mt-1 font-serif text-xl leading-tight sm:text-2xl lg:text-3xl">{c.name}</h3>
-                </div>
-                <ArrowRight className="size-5 -translate-x-2 opacity-0 transition-all group-hover:translate-x-0 group-hover:opacity-100" strokeWidth={1.5} />
-              </div>
-            </Link>
-          ))}
-        </div>
+        <ul className="mt-12 border-t border-sand">
+          {topCategories.map((c, i) => {
+            const subs = subcategoriesOf(c.slug);
+            return (
+              <li key={c.slug} className="border-b border-sand">
+                <Link
+                  href={`/categories/${c.slug}`}
+                  className="group flex items-center gap-6 py-6 transition-colors hover:text-accent lg:gap-10 lg:py-8"
+                >
+                  <span className="w-8 text-xs text-stone tabular-nums">{String(i + 1).padStart(2, "0")}</span>
+                  <span className="flex-1 font-serif text-3xl font-light lg:text-5xl">{c.name}</span>
+                  <span className="hidden text-sm text-stone md:block">{c.tagline}</span>
+                  <ArrowRight className="size-5 shrink-0 transition-transform group-hover:translate-x-1" strokeWidth={1.2} />
+                </Link>
+                {subs.length > 0 && (
+                  <div className="-mt-2 flex flex-wrap gap-2 pb-6 pl-14 lg:-mt-3 lg:pb-8 lg:pl-[4.5rem]">
+                    {subs.map((x) => (
+                      <Link
+                        key={x.slug}
+                        href={`/categories/${x.slug}`}
+                        className="border border-sand px-4 py-1.5 text-xs text-taupe hover:border-ink hover:text-ink"
+                      >
+                        {x.name}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
       </section>
 
       {/* Bestsellers */}
@@ -127,75 +132,43 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Story split */}
-      <section className="container-lux grid items-center gap-12 py-20 lg:grid-cols-2 lg:gap-20 lg:py-28">
-        <div className="relative">
-          <div className="relative aspect-square overflow-hidden">
-            <Image
-              src={lifestyle.studio}
-              alt="Roze Déco interior"
-              fill
-              sizes="(min-width: 1024px) 50vw, 100vw"
-              className="object-cover"
-            />
-          </div>
-          <div className="absolute -right-4 -bottom-8 hidden w-48 border-8 border-ivory bg-ivory lg:block xl:-right-12 xl:w-60">
-            <div className="relative aspect-square">
-              <Image
-                src={lifestyle.shelves}
-                alt=""
-                fill
-                sizes="240px"
-                className="object-cover"
-              />
+      {/* Story — text only */}
+      <section className="container-lux py-20 text-center lg:py-28">
+        <p className="eyebrow">Since {brand.founded}</p>
+        <h2 className="mx-auto mt-4 max-w-3xl font-serif text-4xl leading-tight font-light lg:text-6xl">
+          Designed in <em>Lebanon</em>, made for everyday living
+        </h2>
+        <p className="mx-auto mt-6 max-w-xl leading-relaxed text-taupe">
+          Roze Déco is a Lebanese design brand rooted in a passion for
+          interiors and contemporary living. Exploring a variety of
+          materials, colours and forms, we create home accessories and
+          occasional furniture that bring character to everyday spaces.
+        </p>
+        <div className="mx-auto mt-10 grid max-w-md grid-cols-3 gap-6 border-t border-sand pt-8">
+          {[
+            ["01", "Aesthetics"],
+            ["02", "Originality"],
+            ["03", "Accessibility"],
+          ].map(([n, l]) => (
+            <div key={l}>
+              <p className="font-serif text-4xl">{n}</p>
+              <p className="mt-1 text-xs text-stone">{l}</p>
             </div>
-          </div>
+          ))}
         </div>
-        <div>
-          <p className="eyebrow">Since {brand.founded}</p>
-          <h2 className="mt-4 font-serif text-4xl leading-tight font-light lg:text-6xl">
-            Designed in <em>Lebanon</em>, made for everyday living
-          </h2>
-          <p className="mt-6 max-w-lg leading-relaxed text-taupe">
-            Roze Déco is a Lebanese design brand rooted in a passion for
-            interiors and contemporary living. Exploring a variety of
-            materials, colours and forms, we create home accessories and
-            occasional furniture that bring character to everyday spaces.
-          </p>
-          <div className="mt-10 grid max-w-md grid-cols-3 gap-6 border-t border-sand pt-8">
-            {[
-              ["01", "Aesthetics"],
-              ["02", "Originality"],
-              ["03", "Accessibility"],
-            ].map(([n, l]) => (
-              <div key={l}>
-                <p className="font-serif text-4xl">{n}</p>
-                <p className="mt-1 text-xs text-stone">{l}</p>
-              </div>
-            ))}
-          </div>
-          <Link href="/about" className="btn-dark mt-10">
-            Discover our story
-          </Link>
-        </div>
+        <Link href="/about" className="btn-dark mt-10">
+          Discover our story
+        </Link>
       </section>
 
-      {/* Full-bleed banner */}
-      <section className="relative flex min-h-[560px] items-center overflow-hidden">
-        <Image
-          src={lifestyle.games}
-          alt="Backgammon set on a table"
-          fill
-          sizes="100vw"
-          className="object-cover"
-        />
-        <div className="absolute inset-0 bg-ink/55" />
-        <div className="container-lux relative text-center text-ivory">
+      {/* Ready now band */}
+      <section className="bg-ink py-20 text-center text-ivory lg:py-24">
+        <div className="container-lux">
           <p className="eyebrow text-accent-light">Ready now</p>
           <h2 className="mx-auto mt-4 max-w-3xl font-serif text-4xl font-light lg:text-6xl">
             Look for the Ready now tag
           </h2>
-          <p className="mx-auto mt-5 max-w-lg text-sm leading-relaxed text-ivory/80">
+          <p className="mx-auto mt-5 max-w-lg text-sm leading-relaxed text-ivory/75">
             Ready now pieces ship right away. Out-of-stock pieces can still be
             ordered — they&apos;ll be ready for shipment in about 2 weeks.
           </p>
@@ -223,51 +196,40 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Instagram */}
-      <section className="bg-ink py-20 text-center text-ivory lg:py-24">
-        <div className="container-lux">
-          <p className="eyebrow text-accent-light">Follow along</p>
-          <a
-            href={brand.instagramUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-4 inline-block font-serif text-4xl font-light hover:opacity-80 lg:text-6xl"
-          >
-            {brand.instagram}
-          </a>
-          <p className="mx-auto mt-4 max-w-md text-sm leading-relaxed text-ivory/70">
-            New pieces and our latest designs, first on Instagram.
-          </p>
-        </div>
-      </section>
-
-      {/* Contact CTA */}
-      <section className="container-lux grid items-center gap-10 py-20 lg:grid-cols-2 lg:py-28">
-        <div className="relative aspect-square overflow-hidden">
-          <Image
-            src={lifestyle.showroom}
-            alt="An interior styled with Roze Déco pieces"
-            fill
-            sizes="(min-width: 1024px) 50vw, 100vw"
-            className="object-cover"
-          />
-        </div>
-        <div className="lg:pl-12">
-          <p className="eyebrow">Get in touch</p>
-          <h2 className="mt-4 font-serif text-4xl font-light lg:text-5xl">
-            Found a piece you love?
-          </h2>
-          <p className="mt-5 max-w-md leading-relaxed text-taupe">
-            Message us to place an order, ask about a design or request a
-            custom colour or finish.
-          </p>
-          <ul className="mt-6 space-y-1.5 text-sm text-taupe">
-            <li><a href={`mailto:${brand.email}`} className="link-underline">{brand.email}</a></li>
-            <li><a href={brand.phoneHref} className="link-underline">{brand.phone}</a></li>
-          </ul>
-          <Link href="/contact" className="btn-dark mt-8">
-            Contact us
-          </Link>
+      {/* Contact + Instagram — text only */}
+      <section className="border-t border-sand/70">
+        <div className="container-lux grid gap-14 py-20 text-center lg:grid-cols-2 lg:gap-0 lg:divide-x lg:divide-sand lg:py-28">
+          <div className="lg:px-12">
+            <p className="eyebrow">Get in touch</p>
+            <h2 className="mt-4 font-serif text-4xl font-light lg:text-5xl">
+              Found a piece you love?
+            </h2>
+            <p className="mx-auto mt-5 max-w-md leading-relaxed text-taupe">
+              Message us to place an order, ask about a design or request a
+              custom colour or finish.
+            </p>
+            <p className="mt-6 flex flex-col items-center gap-1.5 text-sm text-taupe sm:flex-row sm:justify-center sm:gap-6">
+              <a href={`mailto:${brand.email}`} className="link-underline">{brand.email}</a>
+              <a href={brand.phoneHref} className="link-underline">{brand.phone}</a>
+            </p>
+            <Link href="/contact" className="btn-dark mt-8">
+              Contact us
+            </Link>
+          </div>
+          <div className="lg:px-12">
+            <p className="eyebrow">Follow along</p>
+            <a
+              href={brand.instagramUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-4 inline-block font-serif text-4xl font-light hover:text-accent lg:text-5xl"
+            >
+              {brand.instagram}
+            </a>
+            <p className="mx-auto mt-5 max-w-md text-sm leading-relaxed text-taupe">
+              New pieces and our latest designs, first on Instagram.
+            </p>
+          </div>
         </div>
       </section>
     </>
