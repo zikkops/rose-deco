@@ -1,6 +1,9 @@
 import { Suspense } from "react";
 import { ProductEditor } from "@/components/admin/ProductEditor";
 
+// Admin pages render only after login (AdminShell), so skip Next.js's instant-navigation dev check.
+export const instant = false;
+
 export const metadata = { title: "Edit product" };
 
 // ?id=<productId> edits a product; no id creates a new one.
