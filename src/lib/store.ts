@@ -231,10 +231,11 @@ export const setColorQuantity = (productId: string, colorId: string, quantity: n
     colors: p.colors.map((c) => (c.id === colorId ? { ...c, quantity: q } : c)),
   });
 };
-// ——— Category photos chosen by the admin (settings/categories → { images: { [slug]: url } })
+// ——— Category photos and descriptions chosen by the admin
+// (settings/categories → { images: { [slug]: url }, descriptions: { [slug]: text } })
 
-type CategoryImagesState = { images: Record<string, string>; loaded: boolean };
-const NO_CATEGORY_IMAGES: CategoryImagesState = { images: {}, loaded: false };
+type CategoryImagesState = { images: Record<string, string>; descriptions: Record<string, string>; loaded: boolean };
+const NO_CATEGORY_IMAGES: CategoryImagesState = { images: {}, descriptions: {}, loaded: false };
 const categoryImagesState = createState<CategoryImagesState>(NO_CATEGORY_IMAGES, NO_CATEGORY_IMAGES);
 const categoryImagesDoc = () => doc(db, "settings", "categories");
 let categoryImagesUsers = 0;
@@ -245,10 +246,15 @@ const subscribeCategoryImages = (l: Listener) => {
   if (categoryImagesUsers++ === 0)
     stopCategoryImages = onSnapshot(
       categoryImagesDoc(),
-      (snap) => categoryImagesState.set({ images: (snap.data()?.images as Record<string, string>) ?? {}, loaded: true }),
+      (snap) =>
+        categoryImagesState.set({
+          images: (snap.data()?.images as Record<string, string>) ?? {},
+          descriptions: (snap.data()?.descriptions as Record<string, string>) ?? {},
+          loaded: true,
+        }),
       (err) => {
         console.error("[firestore:settings/categories]", err);
-        categoryImagesState.set({ images: {}, loaded: true }); // fall back to the built-in photos
+        categoryImagesState.set({ images: {}, descriptions: {}, loaded: true }); // fall back to the built-in photos
       },
     );
   return () => {
@@ -260,7 +266,7 @@ const subscribeCategoryImages = (l: Listener) => {
   };
 };
 
-/** { images, loaded } — wait for `loaded` so the built-in photo doesn't flash before the admin's one. */
+/** { images, descriptions, loaded } — wait for `loaded` so the built-in photo doesn't flash before the admin's one. */
 export const useCategoryImages = () =>
   useSyncExternalStore(subscribeCategoryImages, categoryImagesState.get, categoryImagesState.server);
 
@@ -270,8 +276,16 @@ export async function setCategoryImage(slug: string, url: string | null) {
   const images = { ...categoryImagesState.get().images };
   if (url) images[slug] = url;
   else delete images[slug];
-  await setDoc(categoryImagesDoc(), { images });
+  await setDoc(categoryImagesDoc(), { images, descriptions: categoryImagesState.get().descriptions });
   if (previous && previous !== url && !Object.values(images).includes(previous)) void releaseImages([previous], "");
+}
+
+/** Admin: set a category's description (empty = back to the built-in one). */
+export async function setCategoryDescription(slug: string, text: string) {
+  const descriptions = { ...categoryImagesState.get().descriptions };
+  if (text.trim()) descriptions[slug] = text.trim();
+  else delete descriptions[slug];
+  await setDoc(categoryImagesDoc(), { images: categoryImagesState.get().images, descriptions });
 }
 
 // ——— Cart (per visitor, localStorage)
@@ -335,6 +349,21 @@ export const setCartQty = (productId: string, colorId: string, qty: number, size
 
 export const clearCart = () => writeCart([]);
 
+// The customer's details, remembered on this device so the next order is quicker
+const CUSTOMER_KEY = "rd:v1:customer";
+export function savedCustomer(): Partial<Customer> {
+  try {
+    return JSON.parse(localStorage.getItem(CUSTOMER_KEY) ?? "{}") as Partial<Customer>;
+  } catch {
+    return {};
+  }
+}
+function rememberCustomer({ name, phone, email, city, address }: Customer) {
+  try {
+    localStorage.setItem(CUSTOMER_KEY, JSON.stringify({ name, phone, email, city, address }));
+  } catch {}
+}
+
 const cartOpenState = createState(false, false);
 export const setCartOpen = (v: boolean) => cartOpenState.set(v);
 export const useCartOpen = () => useSyncExternalStore(cartOpenState.subscribe, cartOpenState.get, cartOpenState.server);
@@ -366,9 +395,10 @@ export const useCartDetails = () => {
 export const useOrders = () => ordersCol.use().items;
 
 /** Customer checkout: creates the order. Stock is deducted when the shop confirms it. */
-export async function placeOrder(customer: Customer): Promise<Order> {
+/** Places an order for the bag — or, with `lines`, for just those items ("Order now"), leaving the bag as it is. */
+export async function placeOrder(customer: Customer, lines?: CartLine[]): Promise<Order> {
   const products = productsCol.get().items;
-  const items: OrderItem[] = readCart().flatMap((l) => {
+  const items: OrderItem[] = (lines ?? readCart()).flatMap((l) => {
     const p = products.find((x) => x.id === l.productId);
     const col = p?.colors.find((x) => x.id === l.colorId);
     if (!p || !col || !canBuyAlone(p)) return [];
@@ -395,7 +425,8 @@ export async function placeOrder(customer: Customer): Promise<Order> {
     stockApplied: false,
   };
   const ref = await addDoc(collection(db, "orders"), order);
-  clearCart();
+  if (!lines) clearCart();
+  rememberCustomer(customer);
   return { ...order, id: ref.id };
 }
 

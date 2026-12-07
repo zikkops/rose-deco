@@ -49,11 +49,11 @@
 }
 
 @utility eyebrow {
-  @apply text-[11px] font-medium tracking-[0.28em] text-accent uppercase;
+  @apply text-xs font-medium tracking-[0.25em] text-accent uppercase;
 }
 
 @utility btn {
-  @apply inline-flex items-center justify-center gap-2 px-7 py-3.5 text-xs font-medium tracking-[0.2em] uppercase transition-colors duration-300;
+  @apply inline-flex items-center justify-center gap-2 px-7 py-4 text-sm font-medium tracking-[0.15em] uppercase transition-colors duration-300;
 }
 @utility btn-dark {
   @apply btn bg-ink text-ivory hover:bg-accent-dark;
@@ -70,7 +70,7 @@
 }
 
 @utility input-lux {
-  @apply w-full border-b border-sand bg-transparent py-3 text-sm outline-none placeholder:text-stone focus:border-ink transition-colors;
+  @apply w-full border-b border-sand bg-transparent py-3 text-base outline-none placeholder:text-stone focus:border-ink transition-colors;
 }
 
 /* Admin form controls */

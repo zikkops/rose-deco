@@ -1,21 +1,22 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ExternalLink, ImageUp, Loader2, RotateCcw } from "lucide-react";
+import { Check, ExternalLink, ImageUp, Loader2, RotateCcw } from "lucide-react";
 import { PageHeader } from "./AdminShell";
 import { SmartImage } from "@/components/SmartImage";
-import { categoryImage, topCategories, type Category } from "@/lib/catalog";
+import { categoryImage, subcategoriesOf, topCategories, type Category } from "@/lib/catalog";
 import { imageUploadReady, uploadProductImage } from "@/lib/image";
-import { setCategoryImage, useCategoryImages } from "@/lib/store";
+import { setCategoryDescription, setCategoryImage, useCategoryImages } from "@/lib/store";
 
 export function CategoriesAdmin() {
-  const { images, loaded } = useCategoryImages();
+  const { images, descriptions, loaded } = useCategoryImages();
+  const subs = topCategories.flatMap((c) => subcategoriesOf(c.slug).map((sub) => ({ sub, parent: c })));
 
   return (
     <>
       <PageHeader
         title="Categories"
-        subtitle="The photo shown for each category in the menu, on the Categories page and at the top of its page. Subcategories use their main category's photo."
+        subtitle="The photo and description shown for each category on the website. Subcategories use their main category's photo."
       />
       {!imageUploadReady() && (
         <p className="mb-4 rounded-md border border-warning/30 bg-warning/10 px-4 py-2.5 text-sm text-warning">
@@ -24,14 +25,113 @@ export function CategoriesAdmin() {
       )}
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
         {topCategories.map((c) => (
-          <CategoryCard key={c.slug} category={c} images={images} loaded={loaded} />
+          <CategoryCard key={c.slug} category={c} images={images} descriptions={descriptions} loaded={loaded} />
         ))}
       </div>
+      {subs.length > 0 && (
+        <section className="mt-10">
+          <h2 className="text-sm font-medium">Subcategories</h2>
+          <p className="mt-1 text-xs text-stone">Only the description can be changed — they show their main category&apos;s photo.</p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+            {subs.map(({ sub, parent }) => (
+              <div key={sub.slug} className="card-admin flex flex-col gap-3 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="truncate text-sm font-medium">
+                    {sub.name} <span className="font-normal text-stone">· {parent.name}</span>
+                  </p>
+                  <ViewLink category={sub} />
+                </div>
+                {loaded && <DescriptionField key={descriptions[sub.slug] ?? ""} category={sub} saved={descriptions[sub.slug]} />}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
     </>
   );
 }
 
-function CategoryCard({ category, images, loaded }: { category: Category; images: Record<string, string>; loaded: boolean }) {
+function ViewLink({ category }: { category: Category }) {
+  return (
+    <a
+      href={`/categories/${category.slug}`}
+      target="_blank"
+      rel="noreferrer"
+      className="shrink-0 p-1 text-stone hover:text-ink"
+      aria-label={`View ${category.name} on the website`}
+    >
+      <ExternalLink className="size-3.5" />
+    </a>
+  );
+}
+
+/** The category's description: edit it and press Save; "Default" goes back to the built-in text. */
+function DescriptionField({ category, saved }: { category: Category; saved?: string }) {
+  const current = saved || category.description;
+  const [text, setText] = useState(current);
+  const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const changed = text.trim() !== current;
+
+  const save = async (value: string) => {
+    setState("saving");
+    try {
+      await setCategoryDescription(category.slug, value === category.description ? "" : value);
+      setState("saved");
+    } catch {
+      setState("error");
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-2">
+      <label className="text-[11px] text-stone" htmlFor={`desc-${category.slug}`}>Description</label>
+      <textarea
+        id={`desc-${category.slug}`}
+        value={text}
+        rows={3}
+        onChange={(e) => {
+          setText(e.target.value);
+          setState("idle");
+        }}
+        className="input-admin resize-y text-xs leading-relaxed"
+      />
+      <div className="flex items-center gap-2">
+        {changed && (
+          <button
+            type="button"
+            disabled={state === "saving" || !text.trim()}
+            onClick={() => save(text.trim())}
+            className="flex items-center gap-1.5 rounded-md bg-ink px-3 py-1.5 text-xs text-ivory hover:bg-accent-dark disabled:opacity-50"
+          >
+            {state === "saving" ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />} Save
+          </button>
+        )}
+        {changed && (
+          <button type="button" onClick={() => setText(current)} className="text-xs text-stone hover:text-ink">
+            Cancel
+          </button>
+        )}
+        {!changed && saved && (
+          <button
+            type="button"
+            disabled={state === "saving"}
+            onClick={() => save("")}
+            title="Go back to the original description"
+            className="flex items-center gap-1.5 text-xs text-stone hover:text-ink disabled:opacity-50"
+          >
+            <RotateCcw className="size-3" /> Default
+          </button>
+        )}
+        {!changed && state === "saved" && <span className="text-xs text-success">Saved</span>}
+      </div>
+      {state === "error" && <p className="text-xs text-danger">Could not save — check your connection and that you are logged in as an admin.</p>}
+    </div>
+  );
+}
+
+function CategoryCard({
+  category, images, descriptions, loaded,
+}: { category: Category; images: Record<string, string>; descriptions: Record<string, string>; loaded: boolean }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState("");
@@ -99,17 +199,9 @@ function CategoryCard({ category, images, loaded }: { category: Category; images
       <div className="flex flex-1 flex-col gap-3 p-3">
         <div className="flex items-center justify-between gap-2">
           <p className="truncate text-sm font-medium">{category.name}</p>
-          <a
-            href={`/categories/${category.slug}`}
-            target="_blank"
-            rel="noreferrer"
-            className="shrink-0 p-1 text-stone hover:text-ink"
-            aria-label={`View ${category.name} on the website`}
-          >
-            <ExternalLink className="size-3.5" />
-          </a>
+          <ViewLink category={category} />
         </div>
-        <div className="mt-auto flex gap-2">
+        <div className="flex gap-2">
           <button
             type="button"
             disabled={busy || !imageUploadReady()}
@@ -131,6 +223,11 @@ function CategoryCard({ category, images, loaded }: { category: Category; images
           )}
         </div>
         {error && <p className="text-xs text-danger">{error}</p>}
+        {loaded && (
+          <div className="mt-auto border-t border-sand pt-3">
+            <DescriptionField key={descriptions[category.slug] ?? ""} category={category} saved={descriptions[category.slug]} />
+          </div>
+        )}
       </div>
       <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
     </div>

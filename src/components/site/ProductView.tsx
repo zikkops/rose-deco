@@ -7,6 +7,7 @@ import { SmartImage } from "@/components/SmartImage";
 import { PriceTag } from "./PriceTag";
 import { ProductCard } from "./ProductCard";
 import { StockTag } from "./StockTag";
+import { OrderNowButton } from "./OrderNow";
 import {
   MADE_TO_ORDER_LEAD, bundleLabel, canBuyAlone, colorImage, findSize, formatPrice, formatSize, getCategory, isBundle, isListed,
   lowestPrice, priceFor, productSizes, regularPriceFor, sizeFor, type ColorVariant, type Product, type SizeOption,
@@ -115,7 +116,7 @@ export function ProductView({ slug }: { slug: string }) {
               </p>
               {size && <p className="mt-2 text-sm text-stone">{size}</p>}
 
-              <p className="mt-6 leading-relaxed text-taupe">{product.description}</p>
+              <p className="mt-6 text-lg leading-relaxed text-taupe">{product.description}</p>
 
               {isBundle(product) && setPieces.length > 0 && (
                 <div className="mt-6 border border-sand p-4">
@@ -187,18 +188,25 @@ export function ProductView({ slug }: { slug: string }) {
                 </div>
               )}
 
-              <div className="mt-6 flex gap-3">
+              {/* The main button: order this piece in one step */}
+              <OrderNowButton
+                product={product}
+                choice={{ colorId: color?.id, sizeId: sizeOption?.id, qty }}
+                className="btn-dark mt-6 w-full py-5 text-base"
+              />
+
+              <div className="mt-3 flex gap-3">
                 <div className="flex items-center border border-sand">
                   <button className="px-3 py-3.5" onClick={() => setQty(Math.max(1, qty - 1))} aria-label="Decrease quantity">
-                    <Minus className="size-3.5" />
+                    <Minus className="size-4" />
                   </button>
-                  <span className="w-8 text-center text-sm">{qty}</span>
+                  <span className="w-8 text-center text-base">{qty}</span>
                   <button className="px-3 py-3.5" onClick={() => setQty(qty + 1)} aria-label="Increase quantity">
-                    <Plus className="size-3.5" />
+                    <Plus className="size-4" />
                   </button>
                 </div>
                 <button
-                  className="btn-dark flex-1 px-4 whitespace-nowrap"
+                  className="btn-outline flex-1 px-4 whitespace-nowrap"
                   disabled={!color}
                   onClick={() => {
                     if (!color) return;
@@ -206,7 +214,7 @@ export function ProductView({ slug }: { slug: string }) {
                     setCartOpen(true);
                   }}
                 >
-                  {ready ? "Add to bag" : "Order — ships in ~2 weeks"}
+                  Add to bag
                 </button>
               </div>
 

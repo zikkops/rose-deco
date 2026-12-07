@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { CategoryImage } from "@/components/site/CategoryImage";
+import { CategoryDescription } from "@/components/site/CategoryDescription";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProductBrowser } from "@/components/site/ProductBrowser";
@@ -41,7 +42,7 @@ export default async function CategoryPage({ params }: PageProps<"/categories/[s
             <span className="text-ivory">{c.name}</span>
           </nav>
           <h1 className="mt-4 font-serif text-5xl font-light lg:text-7xl">{c.name}</h1>
-          <p className="mt-4 max-w-xl text-sm leading-relaxed text-ivory/85">{c.description}</p>
+          <CategoryDescription category={c} className="mt-4 max-w-xl text-base leading-relaxed text-ivory/90" />
         </div>
       </section>
 
