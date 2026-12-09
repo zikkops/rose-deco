@@ -10,5 +10,13 @@ export function CategoryImage({ category, ...rest }: Omit<ImageProps, "src"> & {
   const { images, loaded } = useCategoryImages();
   // Until the admin's choice has loaded, show the empty frame rather than flashing the built-in photo
   if (!loaded) return <div className="absolute inset-0 bg-linen" aria-hidden />;
-  return <SmartImage src={categoryImage(category, images)} {...rest} />;
+  const src = categoryImage(category, images);
+  // No photo yet (Admin → Categories): a plain tile with the name
+  if (!src)
+    return (
+      <div className="absolute inset-0 flex items-center justify-center bg-linen p-4 text-center font-serif text-2xl text-taupe" aria-hidden>
+        {category.name}
+      </div>
+    );
+  return <SmartImage src={src} {...rest} />;
 }

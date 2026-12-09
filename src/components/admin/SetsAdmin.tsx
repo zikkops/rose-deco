@@ -8,7 +8,8 @@ import { StockPill } from "./StatusBadge";
 import { SmartImage } from "@/components/SmartImage";
 import { PriceTag } from "@/components/site/PriceTag";
 import { bundleLabel, lowestPrice, getCategory, isBundle, isReadyNow, productSizes } from "@/lib/catalog";
-import { setProductActive, useProductsState } from "@/lib/store";
+import { setProductActive, setProductFeatured, useProductsState } from "@/lib/store";
+import { SignatureStar } from "./ProductsAdmin";
 
 /** Sets (bundles) — made from products that already exist. */
 export function SetsAdmin() {
@@ -58,6 +59,7 @@ export function SetsAdmin() {
             <table className="w-full text-sm whitespace-nowrap">
               <thead className="bg-linen/50 text-left text-xs text-stone">
                 <tr>
+                  <th className="px-4 py-2.5 font-normal" title="Signature pieces are shown on the home page">Signature</th>
                   <th className="px-4 py-2.5 font-normal">Set</th>
                   <th className="px-4 py-2.5 font-normal">Pieces</th>
                   <th className="px-4 py-2.5 font-normal">Category</th>
@@ -73,6 +75,9 @@ export function SetsAdmin() {
                   const available = s.colors.reduce((n, c) => n + c.quantity, 0);
                   return (
                     <tr key={s.id} className="hover:bg-linen/20">
+                      <td className="px-4 py-3">
+                        <SignatureStar featured={!!s.featured} name={s.name} onChange={(v) => setProductFeatured(s.id, v)} />
+                      </td>
                       <td className="px-4 py-3">
                         <Link href={edit} className="flex items-center gap-3">
                           <div className="relative size-11 shrink-0 overflow-hidden rounded-md bg-linen">
@@ -113,7 +118,7 @@ export function SetsAdmin() {
                 })}
                 {loaded && rows.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="px-4 py-10 text-center text-stone">No sets match &ldquo;{q}&rdquo;.</td>
+                    <td colSpan={8} className="px-4 py-10 text-center text-stone">No sets match &ldquo;{q}&rdquo;.</td>
                   </tr>
                 )}
               </tbody>

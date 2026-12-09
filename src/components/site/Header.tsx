@@ -8,12 +8,15 @@ import { subcategoriesOf, topCategories } from "@/lib/catalog";
 import { setCartOpen, useCartDetails } from "@/lib/store";
 import { Logo } from "@/components/Logo";
 import { CartDrawer } from "./CartDrawer";
+import { SearchBar } from "./SearchBar";
 import { CategoryImage } from "./CategoryImage";
+import { CategoryDescription } from "./CategoryDescription";
 
 const nav = [
   { href: "/", label: "Home" },
-  { href: "/about", label: "About Us" },
+  { href: "/shop", label: "Shop" },
   { href: "/categories", label: "Categories" },
+  { href: "/about", label: "About Us" },
   { href: "/contact", label: "Contact Us" },
 ];
 
@@ -87,7 +90,8 @@ export function Header() {
             ))}
           </nav>
 
-          <div className="flex w-6 items-center justify-end lg:w-auto">
+          <div className="flex items-center justify-end gap-4 lg:gap-5">
+            <SearchBar light={overHero} />
             <button aria-label={`Bag, ${count} items`} className="relative" onClick={() => setCartOpen(true)}>
               <ShoppingBag className="size-5" strokeWidth={1.5} />
               {count > 0 && (
@@ -107,7 +111,7 @@ export function Header() {
               : "invisible -translate-y-2 opacity-0"
           }`}
         >
-          <div className="container-lux grid grid-cols-5 gap-5 py-8">
+          <div className="container-lux grid grid-cols-7 gap-4 py-8">
             {topCategories.map((c) => (
               <div key={c.slug}>
                 <Link href={`/categories/${c.slug}`} className="group block">
@@ -116,12 +120,12 @@ export function Header() {
                       category={c}
                       alt=""
                       fill
-                      sizes="20vw"
+                      sizes="14vw"
                       className="object-cover transition-transform duration-700 group-hover:scale-105"
                     />
                   </div>
                   <p className="mt-3 font-serif text-lg">{c.name}</p>
-                  <p className="text-xs text-stone">{c.tagline}</p>
+                  <CategoryDescription category={c} className="line-clamp-2 text-xs text-stone" />
                 </Link>
                 {subcategoriesOf(c.slug).length > 0 && (
                   <ul className="mt-3 space-y-1.5 border-t border-sand/70 pt-3 text-sm text-taupe">

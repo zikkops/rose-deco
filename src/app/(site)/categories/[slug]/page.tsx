@@ -48,7 +48,6 @@ export default async function CategoryPage({ params }: PageProps<"/categories/[s
 
       <section className="container-lux py-6">
         <div className="no-scrollbar flex gap-6 overflow-x-auto text-xs tracking-[0.2em] whitespace-nowrap uppercase">
-          <Link href="/categories" className="py-2 text-stone hover:text-ink">All</Link>
           {topCategories.map((x) => (
             <Link
               key={x.slug}

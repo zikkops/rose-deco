@@ -62,6 +62,8 @@ export type Product = {
   colors: ColorVariant[];
   featured: boolean;
   isNew: boolean;
+  /** When the "New" tag was switched on (ms); it shows for NEW_TAG_DAYS from then. Older products use createdAt. */
+  newSince?: number;
   active: boolean;
   createdAt: number;
 };
@@ -111,6 +113,19 @@ export const categories: Category[] = [
     tagline: "Sit back in style",
     description: "Armchairs and accent chairs with sculpted shapes and rich upholstery.",
     parent: "furniture",
+  },
+  {
+    slug: "wall-art",
+    name: "Wall Art",
+    tagline: "Walls with a story",
+    description: "Prints, frames and wall pieces to finish a room.",
+    image: img("1513519245088-0e12902e5a38"),
+  },
+  {
+    slug: "tissue-covers",
+    name: "Tissue Covers",
+    tagline: "Small details, done well",
+    description: "Tissue box covers in leather, wood and brass for the living room, bedroom and bathroom.",
   },
   {
     slug: "cushions",
@@ -174,6 +189,20 @@ export const colorReady = (c: ColorVariant) => c.quantity > 0;
 export const colorImage = (p: Product, c?: ColorVariant) =>
   c?.image && p.images.includes(c.image) ? c.image : p.images[0];
 
+/**
+ * The photo to show for a product in a colour. A piece with no photos of its own
+ * (e.g. one sold mostly as part of a set) shows the photo of its set — `preferSet` first,
+ * in the same colour when the set has a photo for it.
+ */
+export function productImage(p: Product, c: ColorVariant | undefined, all: Product[], preferSet?: Product): string | undefined {
+  const own = colorImage(p, c);
+  if (own) return own;
+  const sets = all.filter((s) => s.images.length && s.bundle?.some((b) => b.productId === p.id));
+  const set = preferSet?.images.length ? preferSet : sets[0];
+  if (!set) return undefined;
+  return colorImage(set, set.colors.find((x) => x.name.toLowerCase() === c?.name.toLowerCase()));
+}
+
 // ——— Sizes
 const num = (v: number) => String(+v.toFixed(2));
 
@@ -205,15 +234,50 @@ export const priceFor = (p: Product, sizeId?: string) => salePriceFor(p, sizeId)
 /** Is at least one size actually discounted right now? */
 export const isOnSale = (p: Product) =>
   productSizes(p).length ? productSizes(p).some((o) => salePriceFor(p, o.id) !== undefined) : salePriceFor(p) !== undefined;
+/** Biggest discount on a product, in whole percent (0 when not on sale). */
+export function salePercent(p: Product): number {
+  const options = productSizes(p).length ? productSizes(p).map((o) => o.id) : [undefined];
+  return Math.max(0, ...options.map((id) => {
+    const sale = salePriceFor(p, id);
+    return sale === undefined ? 0 : Math.round((1 - sale / regularPriceFor(p, id)) * 100);
+  }));
+}
+
+// ——— "New" tag: shows for one month after it's switched on
+export const NEW_TAG_DAYS = 30;
+const DAY = 24 * 60 * 60 * 1000;
+export const newTagEnds = (p: Pick<Product, "newSince" | "createdAt">) => (p.newSince ?? p.createdAt) + NEW_TAG_DAYS * DAY;
+export const isNewProduct = (p: Product, now = Date.now()) => p.isNew && now < newTagEnds(p);
+
 /** Lowest price a customer can pay (for "From $X", sorting and price filters). */
 export const lowestPrice = (p: Product) =>
   productSizes(p).length ? Math.min(...productSizes(p).map((o) => priceFor(p, o.id))) : priceFor(p);
 /** Measurements of a product in one of its sizes. */
 export const sizeFor = (p: Product, sizeId?: string) => (productSizes(p).length ? findSize(p, sizeId)?.size : p.size);
+// ——— "Both" / "All 3": one of every size at once
+export const ALL_SIZES = "all";
+export const allSizesLabel = (n: number) => (n === 2 ? "Both" : `All ${n}`);
+/** True when the customer picked every size of a product that has several. */
+export const isAllSizes = (p: Pick<Product, "sizes">, sizeId?: string) => sizeId === ALL_SIZES && productSizes(p).length > 1;
+/** The sizes a choice stands for: every size for "Both"/"All", else the one picked. */
+export const chosenSizes = (p: Pick<Product, "sizes">, sizeId?: string): (SizeOption | undefined)[] =>
+  isAllSizes(p, sizeId) ? productSizes(p) : [findSize(p, sizeId)];
+/** Price of one of a choice (all sizes added up for "Both"/"All"). */
+export const choicePrice = (p: Product, sizeId?: string) => chosenSizes(p, sizeId).reduce((s, o) => s + priceFor(p, o?.id), 0);
+export const choiceRegularPrice = (p: Product, sizeId?: string) =>
+  chosenSizes(p, sizeId).reduce((s, o) => s + regularPriceFor(p, o?.id), 0);
+/** Bag lines for a choice — one per size for "Both"/"All". */
+export const choiceLines = (p: Product, colorId: string, qty: number, sizeId?: string) =>
+  chosenSizes(p, sizeId).map((o) => ({ productId: p.id, colorId, qty, ...(o ? { sizeId: o.id } : {}) }));
+
 /** Several sizes at different prices → shown as "From $X". */
 export const hasPriceRange = (p: Product) => new Set(productSizes(p).map((s) => s.price)).size > 1;
-/** Can a customer put it in the bag on its own? (set-only pieces need a price for that) */
-export const canBuyAlone = (p: Product) => p.active && p.price > 0;
+/**
+ * Whether a product can be bought on its own: it needs a price, and must be shown on the website —
+ * or be a piece of a set that is (hidden pieces can still be bought singly from their set).
+ */
+export const canBuyAlone = (p: Product, all: Product[]) =>
+  p.price > 0 && (p.active || all.some((s) => s.active && s.bundle?.some((b) => b.productId === p.id)));
 
 // ——— Bundles (sets): colours & stock come from the pieces
 export const isBundle = (p: Product) => !!p.bundle?.length;

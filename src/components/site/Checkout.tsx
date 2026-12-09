@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { Check, Clock } from "lucide-react";
 import { SmartImage } from "@/components/SmartImage";
-import { MADE_TO_ORDER_LEAD, colorImage, formatPrice } from "@/lib/catalog";
-import { placeOrder, useCartDetails, useProductsState, type Order } from "@/lib/store";
+import { MADE_TO_ORDER_LEAD, formatPrice, productImage } from "@/lib/catalog";
+import { placeOrder, useCartDetails, useProducts, useProductsState, type Order } from "@/lib/store";
 
 export function Checkout() {
   const { items, subtotal, hasMadeToOrder } = useCartDetails();
@@ -13,6 +13,7 @@ export function Checkout() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const { loaded } = useProductsState();
+  const all = useProducts();
 
   if (placed) {
     const waiting = placed.items.filter((i) => !i.readyNow);
@@ -89,7 +90,9 @@ export function Checkout() {
             {items.map((i) => (
               <li key={i.productId + i.colorId + (i.sizeId ?? "")} className="flex gap-4 py-4">
                 <div className="relative size-16 shrink-0 overflow-hidden bg-linen">
-                  <SmartImage src={colorImage(i.product, i.color)} alt="" fill sizes="64px" className="object-cover" />
+                  {productImage(i.product, i.color, all) && (
+                    <SmartImage src={productImage(i.product, i.color, all)!} alt="" fill sizes="64px" className="object-cover" />
+                  )}
                 </div>
                 <div className="min-w-0 flex-1 text-sm">
                   <div className="flex justify-between gap-2">

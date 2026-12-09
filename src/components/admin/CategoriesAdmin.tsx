@@ -171,9 +171,12 @@ function CategoryCard({
         className="group relative aspect-[4/3] bg-linen"
         aria-label={`Change the ${category.name} photo`}
       >
-        {loaded && (
+        {loaded && !categoryImage(category, images) && (
+          <span className="absolute inset-0 flex items-center justify-center text-xs text-stone">No photo yet — click to add one</span>
+        )}
+        {loaded && categoryImage(category, images) && (
           <SmartImage
-            src={categoryImage(category, images)}
+            src={categoryImage(category, images)!}
             alt=""
             fill
             sizes="(min-width: 1536px) 18vw, (min-width: 1024px) 22vw, (min-width: 640px) 30vw, 50vw"

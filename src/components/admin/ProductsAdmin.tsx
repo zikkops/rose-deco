@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Fragment, useMemo, useState } from "react";
-import { ChevronDown, Pencil, Plus, Search } from "lucide-react";
+import { ChevronDown, Pencil, Plus, Search, Star } from "lucide-react";
 import { PageHeader } from "./AdminShell";
 import { EmptyCatalogBanner } from "./EmptyCatalogBanner";
 import { QtyStepper } from "./QtyStepper";
@@ -10,7 +10,7 @@ import { StockPill } from "./StatusBadge";
 import { SmartImage } from "@/components/SmartImage";
 import { PriceTag } from "@/components/site/PriceTag";
 import { lowestPrice, getCategory, inCategory, subcategoriesOf, topCategories, hasPriceRange, isBundle, productSizes, isReadyNow, totalStock } from "@/lib/catalog";
-import { setColorQuantity, setProductActive, setProductSetOnly, useProducts } from "@/lib/store";
+import { setColorQuantity, setProductActive, setProductFeatured, setProductSetOnly, useProducts } from "@/lib/store";
 
 export function ProductsAdmin() {
   // Sets have their own page
@@ -30,18 +30,20 @@ export function ProductsAdmin() {
         if (stock === "out" && isReadyNow(p)) return false;
         if (stock === "hidden" && p.active) return false;
         if (stock === "set-only" && !p.setOnly) return false;
+        if (stock === "signature" && !p.featured) return false;
         return true;
       }),
     [products, q, cat, stock],
   );
 
   const outCount = products.filter((p) => !isReadyNow(p)).length;
+  const signatureCount = all.filter((p) => p.featured && p.active && !p.setOnly).length;
 
   return (
     <>
       <PageHeader
         title="Products"
-        subtitle={`${products.length} products · ${outCount} out of stock`}
+        subtitle={`${products.length} products · ${outCount} out of stock · ${signatureCount} signature pieces (tap ★ to add or remove)`}
         actions={
           <Link href="/admin/products/edit" className="flex items-center gap-2 rounded-md bg-ink px-4 py-2 text-sm text-ivory hover:bg-accent-dark">
             <Plus className="size-4" /> Add product
@@ -68,6 +70,7 @@ export function ProductsAdmin() {
             <option value="out">Out of stock</option>
             <option value="hidden">Hidden from site</option>
             <option value="set-only">Only sold in sets</option>
+            <option value="signature">★ Signature pieces</option>
           </select>
         </div>
 
@@ -75,6 +78,7 @@ export function ProductsAdmin() {
           <table className="w-full text-sm whitespace-nowrap">
             <thead className="bg-linen/50 text-left text-xs text-stone">
               <tr>
+                <th className="px-4 py-2.5 font-normal" title="Signature pieces are shown on the home page">Signature</th>
                 <th className="px-4 py-2.5 font-normal">Product</th>
                 <th className="px-4 py-2.5 font-normal">Category</th>
                 <th className="px-4 py-2.5 font-normal">Price</th>
@@ -90,6 +94,9 @@ export function ProductsAdmin() {
                 return (
                   <Fragment key={p.id}>
                     <tr className={open ? "bg-linen/30" : "hover:bg-linen/20"}>
+                      <td className="px-4 py-3">
+                        <SignatureStar featured={!!p.featured} name={p.name} onChange={(v) => setProductFeatured(p.id, v)} />
+                      </td>
                       <td className="px-4 py-3">
                         <Link href={`/admin/products/edit?id=${encodeURIComponent(p.id)}`} className="flex items-center gap-3">
                           <div className="relative size-11 shrink-0 overflow-hidden rounded-md bg-linen">
@@ -142,7 +149,7 @@ export function ProductsAdmin() {
                     </tr>
                     {open && (
                       <tr className="bg-linen/30">
-                        <td colSpan={7} className="px-4 pb-4">
+                        <td colSpan={8} className="px-4 pb-4">
                           <div className="flex flex-wrap gap-3">
                             {p.colors.map((c) => (
                               <div key={c.id} className="flex items-center gap-3 rounded-lg border border-sand bg-white px-3 py-2">
@@ -161,7 +168,7 @@ export function ProductsAdmin() {
               })}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-12 text-center text-stone">No products found.</td>
+                  <td colSpan={8} className="px-4 py-12 text-center text-stone">No products found.</td>
                 </tr>
               )}
             </tbody>
@@ -172,5 +179,23 @@ export function ProductsAdmin() {
         </p>
       </div>
     </>
+  );
+}
+
+/** One tap to add a product to (or take it off) the home page's Signature pieces. */
+export function SignatureStar({ featured, name, onChange }: { featured: boolean; name: string; onChange: (v: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      onClick={() => onChange(!featured)}
+      aria-pressed={featured}
+      title={featured ? "Signature piece — tap to remove from the home page" : "Tap to add to Signature pieces on the home page"}
+      aria-label={featured ? `Remove ${name} from signature pieces` : `Add ${name} to signature pieces`}
+      className={`flex size-9 items-center justify-center rounded-full border transition ${
+        featured ? "border-warning bg-warning/10 text-warning" : "border-sand text-stone hover:border-ink hover:text-ink"
+      }`}
+    >
+      <Star className="size-4" fill={featured ? "currentColor" : "none"} />
+    </button>
   );
 }

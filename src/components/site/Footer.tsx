@@ -33,6 +33,7 @@ export function Footer() {
           <div>
             <p className="eyebrow mb-5 text-accent-light">Categories</p>
             <ul className="space-y-3 text-sm">
+              <li><Link href="/shop" className="hover:text-ivory">Shop all</Link></li>
               {topCategories.map((c) => (
                 <li key={c.slug}>
                   <Link href={`/categories/${c.slug}`} className="hover:text-ivory">

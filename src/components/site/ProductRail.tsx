@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { ProductCard } from "./ProductCard";
-import { isListed, isReadyNow } from "@/lib/catalog";
+import { isListed, isNewProduct, isReadyNow } from "@/lib/catalog";
 import { useProductsState } from "@/lib/store";
 import { CardsSkeleton } from "./Skeletons";
 
@@ -15,7 +15,7 @@ export function ProductRail({ kind, limit = 4 }: { kind: "featured" | "new" | "r
       kind === "featured"
         ? products.filter((p) => p.featured)
         : kind === "new"
-          ? products.filter((p) => p.isNew).sort((a, b) => b.createdAt - a.createdAt)
+          ? products.filter((p) => isNewProduct(p)).sort((a, b) => b.createdAt - a.createdAt)
           : products.filter(isReadyNow);
     return pick.slice(0, limit);
   }, [items, kind, limit]);

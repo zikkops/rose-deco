@@ -1,11 +1,14 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, AtSign, Gem, MapPin, Sparkles } from "lucide-react";
+import { AtSign, Gem, MapPin, Sparkles } from "lucide-react";
+import { CategoryShowcase } from "@/components/site/CategoryShowcase";
 import { ProductRail } from "@/components/site/ProductRail";
 import { brand } from "@/lib/brand";
-import { lifestyle, subcategoriesOf, topCategories } from "@/lib/catalog";
+import { getCategory, lifestyle } from "@/lib/catalog";
 
-// Minimal home page: one photo (the hero); everything else is type, or product photos from the catalogue.
+const cat = (slug: string) => getCategory(slug)!;
+
+// Home: hero → new arrivals → cushions → signature pieces → tables → story & contact.
 export default function HomePage() {
   return (
     <>
@@ -46,71 +49,28 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Value strip */}
-      <section className="border-b border-sand/70">
-        <div className="container-lux grid grid-cols-2 gap-6 py-8 lg:grid-cols-4">
-          {[
-            { icon: MapPin, title: "Made in Lebanon", text: "Designed & produced locally" },
-            { icon: Sparkles, title: "Original designs", text: "Pieces with personality" },
-            { icon: Gem, title: "Accessible design", text: "Considered, within reach" },
-            { icon: AtSign, title: brand.instagram, text: "Follow our latest pieces" },
-          ].map(({ icon: Icon, title, text }) => (
-            <div key={title} className="flex items-center gap-4">
-              <Icon className="size-6 shrink-0 text-accent" strokeWidth={1.2} />
-              <div>
-                <p className="text-sm font-medium">{title}</p>
-                <p className="text-xs text-stone">{text}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Categories — text only */}
-      <section className="container-lux py-20 lg:py-28">
+      {/* New arrivals */}
+      <section className="container-lux pt-20 pb-6 lg:pt-28">
         <div className="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-end">
           <div>
-            <p className="eyebrow">Shop by category</p>
+            <p className="eyebrow">Just landed</p>
             <h2 className="mt-3 font-serif text-4xl font-light lg:text-5xl">
-              Something for every space
+              New arrivals
             </h2>
           </div>
           <Link href="/categories" className="link-underline text-xs tracking-[0.2em] uppercase">
-            View all categories
+            See all pieces
           </Link>
         </div>
-        <ul className="mt-12 border-t border-sand">
-          {topCategories.map((c, i) => {
-            const subs = subcategoriesOf(c.slug);
-            return (
-              <li key={c.slug} className="border-b border-sand">
-                <Link
-                  href={`/categories/${c.slug}`}
-                  className="group flex items-center gap-6 py-6 transition-colors hover:text-accent lg:gap-10 lg:py-8"
-                >
-                  <span className="w-8 text-xs text-stone tabular-nums">{String(i + 1).padStart(2, "0")}</span>
-                  <span className="flex-1 font-serif text-3xl font-light lg:text-5xl">{c.name}</span>
-                  <span className="hidden text-sm text-stone md:block">{c.tagline}</span>
-                  <ArrowRight className="size-5 shrink-0 transition-transform group-hover:translate-x-1" strokeWidth={1.2} />
-                </Link>
-                {subs.length > 0 && (
-                  <div className="-mt-2 flex flex-wrap gap-2 pb-6 pl-14 lg:-mt-3 lg:pb-8 lg:pl-[4.5rem]">
-                    {subs.map((x) => (
-                      <Link
-                        key={x.slug}
-                        href={`/categories/${x.slug}`}
-                        className="border border-sand px-4 py-1.5 text-xs text-taupe hover:border-ink hover:text-ink"
-                      >
-                        {x.name}
-                      </Link>
-                    ))}
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+        <div className="mt-12">
+          <ProductRail kind="new" />
+        </div>
       </section>
+
+      {/* Cushions — big photo on the left, 2 pieces on the right */}
+      <div className="container-lux">
+        <CategoryShowcase category={cat("cushions")} big perView={2} />
+      </div>
 
       {/* Bestsellers */}
       <section className="bg-linen py-20 lg:py-28">
@@ -131,6 +91,24 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* Tables — big photo on the right, 2 pieces on the left */}
+      <div className="container-lux">
+        <CategoryShowcase
+          category={cat("furniture")}
+          include={["side-tables", "coffee-tables"]}
+          title="Tables"
+          text="Side tables and coffee tables in bold colours and honest materials."
+          links={[
+            { href: "/categories/side-tables", label: "Side tables" },
+            { href: "/categories/coffee-tables", label: "Coffee tables" },
+          ]}
+          href="/categories/furniture"
+          big
+          perView={2}
+          imageSide="right"
+        />
+      </div>
 
       {/* Story — text only */}
       <section className="container-lux py-20 text-center lg:py-28">
@@ -178,21 +156,23 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* New arrivals */}
-      <section className="container-lux py-20 lg:py-28">
-        <div className="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-end">
-          <div>
-            <p className="eyebrow">Just landed</p>
-            <h2 className="mt-3 font-serif text-4xl font-light lg:text-5xl">
-              New arrivals
-            </h2>
-          </div>
-          <Link href="/categories" className="link-underline text-xs tracking-[0.2em] uppercase">
-            See all pieces
-          </Link>
-        </div>
-        <div className="mt-12">
-          <ProductRail kind="new" />
+      {/* Value strip */}
+      <section className="border-t border-sand/70">
+        <div className="container-lux grid grid-cols-2 gap-6 py-8 lg:grid-cols-4">
+          {[
+            { icon: MapPin, title: "Made in Lebanon", text: "Designed & produced locally" },
+            { icon: Sparkles, title: "Original designs", text: "Pieces with personality" },
+            { icon: Gem, title: "Accessible design", text: "Considered, within reach" },
+            { icon: AtSign, title: brand.instagram, text: "Follow our latest pieces" },
+          ].map(({ icon: Icon, title, text }) => (
+            <div key={title} className="flex items-center gap-4">
+              <Icon className="size-6 shrink-0 text-accent" strokeWidth={1.2} />
+              <div>
+                <p className="text-sm font-medium">{title}</p>
+                <p className="text-xs text-stone">{text}</p>
+              </div>
+            </div>
+          ))}
         </div>
       </section>
 

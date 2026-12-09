@@ -14,6 +14,8 @@ import {
   formatSize,
   getCategory,
   isBundle,
+  isNewProduct,
+  newTagEnds,
   priceFor,
   subcategoriesOf,
   topCategories,
@@ -95,7 +97,8 @@ function EditorForm({ initial, existing, isSet }: { initial?: Product; existing:
   const [colors, setColors] = useState<ColorVariant[]>(initial?.colors ?? []);
   const [active, setActive] = useState(initial?.active ?? true);
   const [featured, setFeatured] = useState(initial?.featured ?? false);
-  const [isNewTag, setIsNewTag] = useState(initial?.isNew ?? true);
+  // The "New" tag switches itself off a month after it was turned on
+  const [isNewTag, setIsNewTag] = useState(initial ? isNewProduct(initial) : true);
   const [setOnly, setSetOnly] = useState(initial?.setOnly ?? false);
   const [urlInput, setUrlInput] = useState("");
   const [busy, setBusy] = useState(false); // photo upload in progress
@@ -302,6 +305,8 @@ function EditorForm({ initial, existing, isSet }: { initial?: Product; existing:
       colors: cleanColors,
       featured,
       isNew: isNewTag,
+      // Keep the date while the tag stays on; switching it (back) on starts a new month
+      newSince: isNewTag ? (initial && isNewProduct(initial) ? (initial.newSince ?? initial.createdAt) : timestamp()) : undefined,
       setOnly: pieceOnly || undefined,
       active,
       createdAt: initial?.createdAt ?? timestamp(),
@@ -696,12 +701,18 @@ function EditorForm({ initial, existing, isSet }: { initial?: Product; existing:
               <div>
                 <Toggle label="Only sold in sets" checked={setOnly} onChange={setSetOnly} />
                 <p className="mt-1 text-xs text-stone">
-                  Not listed as a single product. It shows inside its sets, where customers can still buy one on its own if it has a price — leave the price at 0 to sell it only as part of the set.
+                  Hidden from the shop pages — it only appears inside its sets and in the bag. There customers can still buy it on its own, choosing the size, colour and quantity, if it has a price (leave the price at 0 to sell it only as part of the set). Photos are optional: without any, the set&apos;s photo is shown.
                 </p>
               </div>
             )}
-            <Toggle label="Feature on home page" checked={featured} onChange={setFeatured} />
-            <Toggle label="Show “New” tag" checked={isNewTag} onChange={setIsNewTag} />
+            <Toggle label="★ Signature piece (shown on the home page)" checked={featured} onChange={setFeatured} />
+            <div>
+              <Toggle label="Show “New” tag" checked={isNewTag} onChange={setIsNewTag} />
+              <p className="mt-1 text-xs text-stone">
+                Shows for one month, then switches off by itself
+                {initial && isNewTag && isNewProduct(initial) && <> — until {new Date(newTagEnds(initial)).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}</>}.
+              </p>
+            </div>
           </section>
 
           {!isNew && (

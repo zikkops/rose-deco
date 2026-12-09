@@ -6,7 +6,7 @@ import { SmartImage } from "@/components/SmartImage";
 import { StockTag } from "./StockTag";
 import { PriceTag } from "./PriceTag";
 import { OrderNowButton } from "./OrderNow";
-import { bundleLabel, colorImage, getCategory, hasPriceRange, isBundle, isOnSale, isReadyNow, lowestPrice, type Product } from "@/lib/catalog";
+import { bundleLabel, colorImage, getCategory, hasPriceRange, isBundle, isNewProduct, isOnSale, isReadyNow, lowestPrice, salePercent, type Product } from "@/lib/catalog";
 
 export function ProductCard({ product }: { product: Product }) {
   // Hovering a colour swatch shows that colour's photo
@@ -39,13 +39,16 @@ export function ProductCard({ product }: { product: Product }) {
             {isBundle(product) && (
               <span className="bg-ink px-2.5 py-1 text-[10px] tracking-[0.18em] text-ivory uppercase">{bundleLabel(product)}</span>
             )}
-            {isOnSale(product) && (
-              <span className="bg-danger px-2.5 py-1 text-[10px] tracking-[0.18em] text-ivory uppercase">Sale</span>
-            )}
-            {product.isNew && (
+            {isNewProduct(product) && (
               <span className="bg-ivory px-2.5 py-1 text-[10px] tracking-[0.18em] uppercase">New</span>
             )}
           </div>
+          {/* Sale banner across the bottom of the photo */}
+          {isOnSale(product) && (
+            <div className="absolute inset-x-0 bottom-0 bg-danger py-2 text-center text-sm font-medium tracking-[0.15em] text-ivory uppercase">
+              Sale{salePercent(product) > 0 && <> · {hasPriceRange(product) ? "up to " : ""}{salePercent(product)}% off</>}
+            </div>
+          )}
         </div>
         <div className="mt-3 flex flex-col gap-1 sm:mt-4 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
           <div>

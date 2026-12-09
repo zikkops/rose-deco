@@ -18,7 +18,7 @@ import {
   updateDoc,
 } from "firebase/firestore";
 import { auth, db, isAdminEmail } from "./firebase";
-import { bundleParts, canBuyAlone, colorImage, findSize, isListed, priceFor, resolveProduct, type BundlePart, type Product } from "./catalog";
+import { bundleParts, canBuyAlone, findSize, productImage, isListed, priceFor, resolveProduct, type BundlePart, type Product } from "./catalog";
 import { deleteHostedImages } from "./image";
 
 type Listener = () => void;
@@ -221,6 +221,9 @@ export async function deleteProduct(id: string) {
 }
 export const setProductActive = (id: string, active: boolean) => updateDoc(doc(db, "products", id), { active });
 /** Admin: only sell this piece inside sets (hidden as a single product). */
+/** Signature pieces: the "featured" products shown on the home page */
+export const setProductFeatured = (id: string, featured: boolean) => updateDoc(doc(db, "products", id), { featured });
+
 export const setProductSetOnly = (id: string, setOnly: boolean) => updateDoc(doc(db, "products", id), { setOnly });
 
 export const setColorQuantity = (productId: string, colorId: string, quantity: number) => {
@@ -376,7 +379,7 @@ export const useCartDetails = () => {
     const items = lines.flatMap((l) => {
       const product = products.find((p) => p.id === l.productId);
       const color = product?.colors.find((c) => c.id === l.colorId);
-      if (!product || !color || !canBuyAlone(product)) return [];
+      if (!product || !color || !canBuyAlone(product, products)) return [];
       const size = findSize(product, l.sizeId);
       const price = priceFor(product, l.sizeId);
       return [{ ...l, product, color, size, price, readyNow: color.quantity >= l.qty, lineTotal: price * l.qty }];
@@ -401,13 +404,13 @@ export async function placeOrder(customer: Customer, lines?: CartLine[]): Promis
   const items: OrderItem[] = (lines ?? readCart()).flatMap((l) => {
     const p = products.find((x) => x.id === l.productId);
     const col = p?.colors.find((x) => x.id === l.colorId);
-    if (!p || !col || !canBuyAlone(p)) return [];
+    if (!p || !col || !canBuyAlone(p, products)) return [];
     const parts = p.bundle?.length ? bundleParts(p, col.id, products) : undefined;
     const size = findSize(p, l.sizeId);
     return [{
       productId: p.id, colorId: col.id, name: p.name, colorName: col.name, colorHex: col.hex,
       ...(size ? { sizeId: size.id, sizeLabel: size.label } : {}),
-      price: priceFor(p, l.sizeId), qty: l.qty, image: colorImage(p, col) ?? "", readyNow: col.quantity >= l.qty,
+      price: priceFor(p, l.sizeId), qty: l.qty, image: productImage(p, col, products) ?? "", readyNow: col.quantity >= l.qty,
       ...(parts?.length ? { parts } : {}),
     }];
   });

@@ -4,12 +4,16 @@ import Link from "next/link";
 import { useEffect } from "react";
 import { Clock, Minus, Plus, X } from "lucide-react";
 import { SmartImage } from "@/components/SmartImage";
-import { MADE_TO_ORDER_LEAD, colorImage, formatPrice } from "@/lib/catalog";
-import { setCartOpen, setCartQty, useCartDetails, useCartOpen } from "@/lib/store";
+import { MADE_TO_ORDER_LEAD, formatPrice, productImage } from "@/lib/catalog";
+import { setCartOpen, setCartQty, useCartDetails, useCartOpen, useProducts } from "@/lib/store";
+
+const CartPhoto = ({ src }: { src?: string }) =>
+  src ? <SmartImage src={src} alt="" fill sizes="96px" className="object-cover" /> : null;
 
 export function CartDrawer() {
   const open = useCartOpen();
   const { items, subtotal, count, hasMadeToOrder } = useCartDetails();
+  const all = useProducts();
 
   useEffect(() => {
     document.body.style.overflow = open ? "hidden" : "";
@@ -40,9 +44,9 @@ export function CartDrawer() {
             <ul className="flex-1 divide-y divide-sand overflow-y-auto px-6">
               {items.map((i) => (
                 <li key={i.productId + i.colorId + (i.sizeId ?? "")} className="flex gap-4 py-5">
-                  <Link href={`/product/${i.product.slug}`} onClick={() => setCartOpen(false)} className="relative size-24 shrink-0 overflow-hidden bg-linen">
-                    <SmartImage src={colorImage(i.product, i.color)} alt="" fill sizes="96px" className="object-cover" />
-                  </Link>
+                  <div className="relative size-24 shrink-0 overflow-hidden bg-linen">
+                    <CartPhoto src={productImage(i.product, i.color, all)} />
+                  </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex justify-between gap-3">
                       <p className="font-serif text-lg leading-tight">{i.product.name}</p>

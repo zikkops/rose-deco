@@ -6,11 +6,12 @@ import { Check, Clock, Loader2, Minus, Plus, X } from "lucide-react";
 import { SmartImage } from "@/components/SmartImage";
 import { PriceTag } from "./PriceTag";
 import {
-  MADE_TO_ORDER_LEAD, canBuyAlone, colorImage, findSize, formatPrice, priceFor, productSizes, regularPriceFor, type Product,
+  ALL_SIZES, MADE_TO_ORDER_LEAD, allSizesLabel, canBuyAlone, choiceLines, choicePrice, choiceRegularPrice, findSize, formatPrice,
+  isAllSizes, priceFor, productImage, productSizes, type Product,
 } from "@/lib/catalog";
-import { placeOrder, savedCustomer, type Order } from "@/lib/store";
+import { placeOrder, savedCustomer, useProducts, type Order } from "@/lib/store";
 
-type Choice = { colorId?: string; sizeId?: string; qty?: number };
+type Choice = { colorId?: string; sizeId?: string; qty?: number; /** The set it was chosen from, for its photo */ fromSet?: Product };
 
 /**
  * The one-button way to buy: a large "Order now" button that opens a short form
@@ -19,7 +20,8 @@ type Choice = { colorId?: string; sizeId?: string; qty?: number };
  */
 export function OrderNowButton({ product, choice, className }: { product: Product; choice?: Choice; className?: string }) {
   const [open, setOpen] = useState(false);
-  if (!canBuyAlone(product) || product.colors.length === 0) return null;
+  const all = useProducts();
+  if (!canBuyAlone(product, all) || product.colors.length === 0) return null;
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className={className ?? "btn-dark w-full"}>
@@ -41,11 +43,15 @@ function OrderNowDialog({ product, choice, onClose }: { product: Product; choice
   const [error, setError] = useState("");
   const [placed, setPlaced] = useState<Order | null>(null);
   const [saved] = useState(savedCustomer);
+  const all = useProducts();
 
   const color = product.colors.find((c) => c.id === colorId) ?? product.colors[0];
-  const size = findSize(product, sizeId);
-  const price = priceFor(product, size?.id);
-  const ready = color.quantity >= qty;
+  const allSizes = isAllSizes(product, sizeId);
+  const size = allSizes ? undefined : findSize(product, sizeId);
+  const picked = allSizes ? ALL_SIZES : size?.id;
+  const price = choicePrice(product, picked);
+  const ready = color.quantity >= qty * (allSizes ? sizes.length : 1);
+  const photo = productImage(product, color, all, choice?.fromSet);
 
   useEffect(() => {
     const before = document.body.style.overflow;
@@ -96,7 +102,7 @@ function OrderNowDialog({ product, choice, onClose }: { product: Product; choice
                 setPlaced(
                   await placeOrder(
                     { name: v("name"), phone: v("phone"), email: saved.email ?? "", city: v("city"), address: v("address"), notes: "" },
-                    [{ productId: product.id, colorId: color.id, sizeId: size?.id, qty }],
+                    choiceLines(product, color.id, qty, picked),
                   ),
                 );
               } catch (err) {
@@ -111,12 +117,12 @@ function OrderNowDialog({ product, choice, onClose }: { product: Product; choice
               {/* The piece */}
               <div className="flex gap-4">
                 <div className="relative size-24 shrink-0 overflow-hidden bg-linen">
-                  <SmartImage src={colorImage(product, color)} alt="" fill sizes="96px" className="object-cover" />
+                  {photo && <SmartImage src={photo} alt="" fill sizes="96px" className="object-cover" />}
                 </div>
                 <div>
                   <p className="font-serif text-2xl leading-tight">{product.name}</p>
                   <p className="mt-1 text-lg">
-                    <PriceTag now={price} was={regularPriceFor(product, size?.id)} />
+                    <PriceTag now={price} was={choiceRegularPrice(product, picked)} />
                   </p>
                 </div>
               </div>
@@ -157,6 +163,15 @@ function OrderNowDialog({ product, choice, onClose }: { product: Product; choice
                         {o.label} · {formatPrice(priceFor(product, o.id))}
                       </button>
                     ))}
+                    {/* One of every size at once */}
+                    <button
+                      type="button"
+                      onClick={() => setSizeId(ALL_SIZES)}
+                      aria-pressed={allSizes}
+                      className={`border-2 px-4 py-2.5 text-base transition ${allSizes ? "border-ink bg-ink text-ivory" : "border-sand hover:border-stone"}`}
+                    >
+                      {allSizesLabel(sizes.length)} · {formatPrice(choicePrice(product, ALL_SIZES))}
+                    </button>
                   </div>
                 </Step>
               )}

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, Grid3x3, LayoutGrid, SlidersHorizontal, X } from "lucide-react";
 import { ProductCard } from "./ProductCard";
-import { categories, inCategory, isReadyNow, lowestPrice, subcategoriesOf, topCategories, type Product } from "@/lib/catalog";
+import { categories, inCategory, isNewProduct, isReadyNow, lowestPrice, subcategoriesOf, topCategories, type Product } from "@/lib/catalog";
 import { useActiveProducts, useProductsState } from "@/lib/store";
 import { CardsSkeleton } from "./Skeletons";
 
@@ -78,7 +78,7 @@ export function ProductBrowser({ category }: { category?: string }) {
     const sorted = [...list];
     if (sort === "price-asc") sorted.sort((a, b) => lowestPrice(a) - lowestPrice(b));
     if (sort === "price-desc") sorted.sort((a, b) => lowestPrice(b) - lowestPrice(a));
-    if (sort === "newest") sorted.sort((a, b) => Number(b.isNew) - Number(a.isNew) || b.createdAt - a.createdAt);
+    if (sort === "newest") sorted.sort((a, b) => Number(isNewProduct(b)) - Number(isNewProduct(a)) || b.createdAt - a.createdAt);
     if (sort === "featured") sorted.sort((a, b) => Number(b.featured) - Number(a.featured));
     return sorted;
   }, [products, filters, sort]);
