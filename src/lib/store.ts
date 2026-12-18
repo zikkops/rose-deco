@@ -10,6 +10,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   onSnapshot,
   orderBy,
   query,
@@ -18,7 +19,7 @@ import {
   updateDoc,
 } from "firebase/firestore";
 import { auth, db, isAdminEmail } from "./firebase";
-import { bundleParts, canBuyAlone, findSize, productImage, isListed, priceFor, resolveProduct, type BundlePart, type Product } from "./catalog";
+import { DEFAULT_INSERT_PRICE, INSERT_LABEL, bundleParts, deliveryFeeFor, includesFurniture, type DeliveryKind, offersInsert, canBuyAlone, findSize, productImage, isListed, priceFor, resolveProduct, type BundlePart, type Product } from "./catalog";
 import { deleteHostedImages } from "./image";
 
 type Listener = () => void;
@@ -29,6 +30,22 @@ export const uid = () => Math.random().toString(36).slice(2, 10);
 
 export type OrderStatus = "New" | "Confirmed" | "Preparing" | "Shipped" | "Delivered" | "Cancelled";
 export const orderStatuses: OrderStatus[] = ["New", "Confirmed", "Preparing", "Shipped", "Delivered", "Cancelled"];
+/** Plain names for each status, shown to the admin and the customer */
+export const statusLabel: Record<OrderStatus, string> = {
+  New: "Pending",
+  Confirmed: "Confirmed",
+  Preparing: "In the works",
+  Shipped: "On its way",
+  Delivered: "Delivered",
+  Cancelled: "Cancelled",
+};
+/** The steps a customer sees on their order page */
+export const customerSteps: { label: string; statuses: OrderStatus[] }[] = [
+  { label: "Pending", statuses: ["New", "Confirmed"] },
+  { label: "In the works", statuses: ["Preparing"] },
+  { label: "On its way", statuses: ["Shipped"] },
+  { label: "Delivered", statuses: ["Delivered"] },
+];
 
 export type OrderItem = {
   productId: string;
@@ -56,6 +73,9 @@ export type Order = {
   createdAt: string;
   customer: Customer;
   items: OrderItem[];
+  /** Delivery fee in $ (older orders don't have it) */
+  delivery?: number;
+  /** Items + delivery */
   total: number;
   status: OrderStatus;
   payment: string;
@@ -74,9 +94,9 @@ export type Message = {
   read: boolean;
 };
 
-export type CartLine = { productId: string; colorId: string; sizeId?: string; qty: number };
-const sameLine = (l: CartLine, productId: string, colorId: string, sizeId?: string) =>
-  l.productId === productId && l.colorId === colorId && (l.sizeId ?? "") === (sizeId ?? "");
+export type CartLine = { productId: string; colorId: string; sizeId?: string; qty: number; /** Cushion covers: with the cushion insert */ insert?: boolean };
+const sameLine = (l: CartLine, productId: string, colorId: string, sizeId?: string, insert?: boolean) =>
+  l.productId === productId && l.colorId === colorId && (l.sizeId ?? "") === (sizeId ?? "") && !!l.insert === !!insert;
 
 // ——— Small external-store helper
 
@@ -237,8 +257,16 @@ export const setColorQuantity = (productId: string, colorId: string, quantity: n
 // ——— Category photos and descriptions chosen by the admin
 // (settings/categories → { images: { [slug]: url }, descriptions: { [slug]: text } })
 
-type CategoryImagesState = { images: Record<string, string>; descriptions: Record<string, string>; loaded: boolean };
-const NO_CATEGORY_IMAGES: CategoryImagesState = { images: {}, descriptions: {}, loaded: false };
+type CategoryImagesState = {
+  images: Record<string, string>;
+  descriptions: Record<string, string>;
+  /** Delivery fee in $ per main category */
+  deliveryFees: Record<string, number>;
+  /** Price of the cushion insert in $, if the admin changed it */
+  insertPrice?: number;
+  loaded: boolean;
+};
+const NO_CATEGORY_IMAGES: CategoryImagesState = { images: {}, descriptions: {}, deliveryFees: {}, loaded: false };
 const categoryImagesState = createState<CategoryImagesState>(NO_CATEGORY_IMAGES, NO_CATEGORY_IMAGES);
 const categoryImagesDoc = () => doc(db, "settings", "categories");
 let categoryImagesUsers = 0;
@@ -253,11 +281,13 @@ const subscribeCategoryImages = (l: Listener) => {
         categoryImagesState.set({
           images: (snap.data()?.images as Record<string, string>) ?? {},
           descriptions: (snap.data()?.descriptions as Record<string, string>) ?? {},
+          deliveryFees: (snap.data()?.deliveryFees as Record<string, number>) ?? {},
+          insertPrice: typeof snap.data()?.insertPrice === "number" ? (snap.data()!.insertPrice as number) : undefined,
           loaded: true,
         }),
       (err) => {
         console.error("[firestore:settings/categories]", err);
-        categoryImagesState.set({ images: {}, descriptions: {}, loaded: true }); // fall back to the built-in photos
+        categoryImagesState.set({ images: {}, descriptions: {}, deliveryFees: {}, loaded: true }); // fall back to the built-in photos
       },
     );
   return () => {
@@ -279,8 +309,46 @@ export async function setCategoryImage(slug: string, url: string | null) {
   const images = { ...categoryImagesState.get().images };
   if (url) images[slug] = url;
   else delete images[slug];
-  await setDoc(categoryImagesDoc(), { images, descriptions: categoryImagesState.get().descriptions });
+  await setDoc(categoryImagesDoc(), { ...categorySettings(), images });
   if (previous && previous !== url && !Object.values(images).includes(previous)) void releaseImages([previous], "");
+}
+
+const categorySettings = () => {
+  const { images, descriptions, deliveryFees, insertPrice } = categoryImagesState.get();
+  return { images, descriptions, deliveryFees, ...(insertPrice !== undefined ? { insertPrice } : {}) };
+};
+
+/** Price of the cushion insert in $ (Admin → Categories → Cushions). */
+export const useInsertPrice = () => useCategoryImages().insertPrice ?? DEFAULT_INSERT_PRICE;
+
+/** Admin: set the cushion insert price (`null` = back to the default). */
+export async function setInsertPrice(price: number | null) {
+  const { insertPrice: _old, ...rest } = categorySettings();
+  void _old;
+  await setDoc(categoryImagesDoc(), price === null ? rest : { ...rest, insertPrice: Math.max(0, Math.round(price * 100) / 100) });
+}
+
+/** Admin: set the standard or furniture delivery fee in $ (`null` = back to the default). */
+export async function setDeliveryFee(kind: DeliveryKind, fee: number | null) {
+  const deliveryFees = { ...categoryImagesState.get().deliveryFees };
+  if (fee === null) delete deliveryFees[kind];
+  else deliveryFees[kind] = Math.max(0, Math.round(fee * 100) / 100);
+  await setDoc(categoryImagesDoc(), { ...categorySettings(), deliveryFees });
+}
+
+/** The delivery fees, waiting for them to load if nothing has yet (used when placing an order). */
+async function currentPriceSettings(): Promise<{ deliveryFees: Record<string, number>; insertPrice: number }> {
+  const state = categoryImagesState.get();
+  if (state.loaded) return { deliveryFees: state.deliveryFees, insertPrice: state.insertPrice ?? DEFAULT_INSERT_PRICE };
+  try {
+    const data = (await getDoc(categoryImagesDoc())).data();
+    return {
+      deliveryFees: (data?.deliveryFees as Record<string, number>) ?? {},
+      insertPrice: typeof data?.insertPrice === "number" ? data.insertPrice : DEFAULT_INSERT_PRICE,
+    };
+  } catch {
+    return { deliveryFees: {}, insertPrice: DEFAULT_INSERT_PRICE };
+  }
 }
 
 /** Admin: set a category's description (empty = back to the built-in one). */
@@ -288,7 +356,7 @@ export async function setCategoryDescription(slug: string, text: string) {
   const descriptions = { ...categoryImagesState.get().descriptions };
   if (text.trim()) descriptions[slug] = text.trim();
   else delete descriptions[slug];
-  await setDoc(categoryImagesDoc(), { images: categoryImagesState.get().images, descriptions });
+  await setDoc(categoryImagesDoc(), { ...categorySettings(), descriptions });
 }
 
 // ——— Cart (per visitor, localStorage)
@@ -331,22 +399,22 @@ const subscribeCart = (l: Listener) => {
 
 export const useCart = () => useSyncExternalStore(subscribeCart, readCart, () => NO_LINES);
 
-export const addToCart = (productId: string, colorId: string, qty = 1, sizeId?: string) => {
+export const addToCart = (productId: string, colorId: string, qty = 1, sizeId?: string, insert?: boolean) => {
   const lines = readCart();
-  const i = lines.findIndex((l) => sameLine(l, productId, colorId, sizeId));
+  const i = lines.findIndex((l) => sameLine(l, productId, colorId, sizeId, insert));
   writeCart(
     i === -1
-      ? [...lines, { productId, colorId, qty, ...(sizeId ? { sizeId } : {}) }]
+      ? [...lines, { productId, colorId, qty, ...(sizeId ? { sizeId } : {}), ...(insert ? { insert: true } : {}) }]
       : lines.map((l, j) => (j === i ? { ...l, qty: l.qty + qty } : l)),
   );
 };
 
-export const setCartQty = (productId: string, colorId: string, qty: number, sizeId?: string) => {
+export const setCartQty = (productId: string, colorId: string, qty: number, sizeId?: string, insert?: boolean) => {
   const lines = readCart();
   writeCart(
     qty <= 0
-      ? lines.filter((l) => !sameLine(l, productId, colorId, sizeId))
-      : lines.map((l) => (sameLine(l, productId, colorId, sizeId) ? { ...l, qty } : l)),
+      ? lines.filter((l) => !sameLine(l, productId, colorId, sizeId, insert))
+      : lines.map((l) => (sameLine(l, productId, colorId, sizeId, insert) ? { ...l, qty } : l)),
   );
 };
 
@@ -375,22 +443,31 @@ export const useCartOpen = () => useSyncExternalStore(cartOpenState.subscribe, c
 export const useCartDetails = () => {
   const lines = useCart();
   const products = useProducts();
+  const { deliveryFees, insertPrice = DEFAULT_INSERT_PRICE } = useCategoryImages();
   return useMemo(() => {
     const items = lines.flatMap((l) => {
       const product = products.find((p) => p.id === l.productId);
       const color = product?.colors.find((c) => c.id === l.colorId);
       if (!product || !color || !canBuyAlone(product, products)) return [];
       const size = findSize(product, l.sizeId);
-      const price = priceFor(product, l.sizeId);
-      return [{ ...l, product, color, size, price, readyNow: color.quantity >= l.qty, lineTotal: price * l.qty }];
+      const insert = !!l.insert && offersInsert(product);
+      const price = priceFor(product, l.sizeId) + (insert ? insertPrice : 0);
+      return [{ ...l, insert, product, color, size, price, readyNow: color.quantity >= l.qty, lineTotal: price * l.qty }];
     });
+    const subtotal = items.reduce((s, i) => s + i.lineTotal, 0);
+    const delivery = deliveryFeeFor(items.map((i) => i.product.category), deliveryFees);
+    const withFurniture = includesFurniture(items.map((i) => i.product.category));
     return {
       items,
       count: items.reduce((s, i) => s + i.qty, 0),
-      subtotal: items.reduce((s, i) => s + i.lineTotal, 0),
+      subtotal,
+      delivery,
+      /** true when the furniture delivery fee applies */
+      withFurniture,
+      total: subtotal + delivery,
       hasMadeToOrder: items.some((i) => !i.readyNow),
     };
-  }, [lines, products]);
+  }, [lines, products, deliveryFees, insertPrice]);
 };
 
 // ——— Orders
@@ -401,20 +478,25 @@ export const useOrders = () => ordersCol.use().items;
 /** Places an order for the bag — or, with `lines`, for just those items ("Order now"), leaving the bag as it is. */
 export async function placeOrder(customer: Customer, lines?: CartLine[]): Promise<Order> {
   const products = productsCol.get().items;
+  const { deliveryFees, insertPrice } = await currentPriceSettings();
   const items: OrderItem[] = (lines ?? readCart()).flatMap((l) => {
     const p = products.find((x) => x.id === l.productId);
     const col = p?.colors.find((x) => x.id === l.colorId);
     if (!p || !col || !canBuyAlone(p, products)) return [];
     const parts = p.bundle?.length ? bundleParts(p, col.id, products) : undefined;
     const size = findSize(p, l.sizeId);
+    const insert = !!l.insert && offersInsert(p);
     return [{
-      productId: p.id, colorId: col.id, name: p.name, colorName: col.name, colorHex: col.hex,
+      productId: p.id, colorId: col.id, name: insert ? `${p.name} — ${INSERT_LABEL}` : p.name, colorName: col.name, colorHex: col.hex,
       ...(size ? { sizeId: size.id, sizeLabel: size.label } : {}),
-      price: priceFor(p, l.sizeId), qty: l.qty, image: productImage(p, col, products) ?? "", readyNow: col.quantity >= l.qty,
+      price: priceFor(p, l.sizeId) + (insert ? insertPrice : 0), qty: l.qty, image: productImage(p, col, products) ?? "", readyNow: col.quantity >= l.qty,
       ...(parts?.length ? { parts } : {}),
     }];
   });
   if (items.length === 0) throw new Error("Your bag is empty.");
+  // One delivery fee per order: the highest among the categories ordered (Admin → Categories)
+  const categoriesOrdered = (lines ?? readCart()).flatMap((l) => products.find((x) => x.id === l.productId)?.category ?? []);
+  const delivery = deliveryFeeFor(categoriesOrdered, deliveryFees);
 
   const now = new Date();
   const order: Omit<Order, "id"> = {
@@ -422,12 +504,15 @@ export async function placeOrder(customer: Customer, lines?: CartLine[]): Promis
     createdAt: now.toISOString(),
     customer,
     items,
-    total: items.reduce((s, i) => s + i.price * i.qty, 0),
+    delivery,
+    total: items.reduce((s, i) => s + i.price * i.qty, 0) + delivery,
     status: "New",
     payment: "Cash on delivery",
     stockApplied: false,
   };
   const ref = await addDoc(collection(db, "orders"), order);
+  // Email the order to the shop (and a copy to the customer) — never blocks the order
+  void fetch("/api/order-email", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: ref.id }) }).catch(() => {});
   if (!lines) clearCart();
   rememberCustomer(customer);
   return { ...order, id: ref.id };

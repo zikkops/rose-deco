@@ -8,11 +8,12 @@ import { PriceTag } from "./PriceTag";
 import { ProductCard } from "./ProductCard";
 import { StockTag } from "./StockTag";
 import { OrderNowButton } from "./OrderNow";
+import { InsertToggle } from "./InsertToggle";
 import {
   MADE_TO_ORDER_LEAD, bundleLabel, canBuyAlone, colorImage, findSize, formatPrice, formatSize, getCategory, isBundle, isListed,
-  hasPriceRange, isOnSale, lowestPrice, priceFor, productImage, salePercent, productSizes, ALL_SIZES, allSizesLabel, choiceLines, choicePrice, choiceRegularPrice, isAllSizes, sizeFor, type ColorVariant, type Product, type SizeOption,
+  hasPriceRange, isOnSale, lowestPrice, offersInsert, priceFor, productImage, salePercent, productSizes, ALL_SIZES, allSizesLabel, choiceLines, choicePrice, choiceRegularPrice, isAllSizes, sizeFor, type ColorVariant, type Product, type SizeOption,
 } from "@/lib/catalog";
-import { addToCart, setCartOpen, useActiveProducts, useProduct, useProducts, useProductsState } from "@/lib/store";
+import { useInsertPrice, addToCart, setCartOpen, useActiveProducts, useProduct, useProducts, useProductsState } from "@/lib/store";
 import { ProductSkeleton } from "./Skeletons";
 
 export function ProductView({ slug }: { slug: string }) {
@@ -24,6 +25,8 @@ export function ProductView({ slug }: { slug: string }) {
   const [colorId, setColorId] = useState<string | null>(null);
   const [sizeId, setSizeId] = useState<string | undefined>(undefined);
   const [qty, setQty] = useState(1);
+  const [insert, setInsert] = useState(false); // cushion covers: buy with the cushion inside
+  const insertPrice = useInsertPrice();
   const [tab, setTab] = useState<"details" | "dimensions">("details");
   const { loaded } = useProductsState();
 
@@ -48,7 +51,9 @@ export function ProductView({ slug }: { slug: string }) {
   const allSizes = isAllSizes(product, sizeId);
   const sizeOption = allSizes ? undefined : findSize(product, sizeId);
   const choice = allSizes ? ALL_SIZES : sizeOption?.id;
-  const price = choicePrice(product, choice);
+  const withInsert = insert && offersInsert(product);
+  // The insert is added to each cover (one per size for "Both"/"All")
+  const price = choicePrice(product, choice) + (withInsert ? insertPrice * (allSizes ? sizes.length : 1) : 0);
   const size = allSizes ? "" : formatSize(sizeFor(product, sizeOption?.id));
   // Sets: the pieces in this one, or the sets this piece is part of
   // (pieces may be set-only, so look them up in the whole catalogue)
@@ -185,6 +190,11 @@ export function ProductView({ slug }: { slug: string }) {
                 </div>
               )}
 
+              {/* Cushion covers: add the cushion inside */}
+              {offersInsert(product) && (
+                <InsertToggle on={insert} price={insertPrice} onChange={setInsert} />
+              )}
+
               {/* Made-to-order warning */}
               {color && !ready && (
                 <div className="mt-6 flex gap-3 border border-warning/40 bg-warning/10 p-4 text-sm">
@@ -202,7 +212,7 @@ export function ProductView({ slug }: { slug: string }) {
               {/* The main button: order this piece in one step */}
               <OrderNowButton
                 product={product}
-                choice={{ colorId: color?.id, sizeId: choice, qty }}
+                choice={{ colorId: color?.id, sizeId: choice, qty, insert }}
                 className="btn-dark mt-6 w-full py-5 text-base"
               />
 
@@ -221,7 +231,7 @@ export function ProductView({ slug }: { slug: string }) {
                   disabled={!color}
                   onClick={() => {
                     if (!color) return;
-                    for (const l of choiceLines(product, color.id, qty, choice)) addToCart(l.productId, l.colorId, l.qty, l.sizeId);
+                    for (const l of choiceLines(product, color.id, qty, choice, insert)) addToCart(l.productId, l.colorId, l.qty, l.sizeId, l.insert);
                     setCartOpen(true);
                   }}
                 >
@@ -437,7 +447,7 @@ function SetPiece({ piece, qty, sizeId, set, all }: { piece: Product; qty: numbe
           </p>
           <OrderNowButton
             product={piece}
-            choice={{ colorId: color.id, sizeId: pieceChoice, qty: count, fromSet: set }}
+            choice={{ colorId: color.id, sizeId: pieceChoice, qty: count }}
             className="btn-dark w-full py-4 text-base"
           />
           <button

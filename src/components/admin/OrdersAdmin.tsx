@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Clock, Mail, MapPin, Phone, Search, X } from "lucide-react";
+import { Check, Clock, Mail, MapPin, Phone, Search, X } from "lucide-react";
 import { PageHeader } from "./AdminShell";
 import { StatusBadge } from "./StatusBadge";
 import { SmartImage } from "@/components/SmartImage";
 import { formatPrice } from "@/lib/catalog";
-import { deleteOrder, orderStatuses, updateOrderStatus, useOrders, type OrderStatus } from "@/lib/store";
+import { deleteOrder, orderStatuses, statusLabel, updateOrderStatus, useOrders, type OrderStatus } from "@/lib/store";
 
 const fmtDate = (iso: string) =>
   new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Beirut" });
@@ -41,7 +41,7 @@ export function OrdersAdmin() {
               onClick={() => setTab(t)}
               className={`-mb-px border-b-2 py-3 ${tab === t ? "border-ink text-ink" : "border-transparent text-stone hover:text-ink"}`}
             >
-              {t}
+              {t === "All" ? "All" : statusLabel[t]}
               <span className="ml-1.5 text-xs text-stone">{t === "All" ? orders.length : orders.filter((o) => o.status === t).length}</span>
             </button>
           ))}
@@ -115,10 +115,31 @@ export function OrdersAdmin() {
 
               <div className="flex-1 space-y-6 overflow-y-auto p-5">
                 <div>
-                  <label className="label-admin" htmlFor="status">Update status</label>
-                  <select id="status" className="input-admin" value={open.status} onChange={(e) => updateOrderStatus(open.id, e.target.value as OrderStatus)}>
-                    {orderStatuses.map((s) => <option key={s}>{s}</option>)}
-                  </select>
+                  <p className="label-admin">Status — tap to change</p>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {orderStatuses.map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        onClick={() => s !== open.status && updateOrderStatus(open.id, s)}
+                        aria-pressed={s === open.status}
+                        className={`flex items-center justify-center gap-1.5 rounded-md border px-3 py-2.5 text-sm transition ${
+                          s === open.status
+                            ? s === "Cancelled" ? "border-stone bg-stone text-white" : "border-ink bg-ink text-ivory"
+                            : "border-sand hover:border-ink"
+                        }`}
+                      >
+                        {s === open.status && <Check className="size-4" />}
+                        {statusLabel[s]}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-xs text-stone">
+                    The customer sees this on their order page (linked from their email). Stock is taken off once the order leaves Pending.
+                  </p>
+                  <a href={`/order/${open.id}`} target="_blank" rel="noreferrer" className="mt-2 inline-block text-xs underline underline-offset-4">
+                    See what the customer sees
+                  </a>
                 </div>
 
                 <div>
@@ -146,6 +167,12 @@ export function OrdersAdmin() {
                       </li>
                     ))}
                   </ul>
+                  {(open.delivery ?? 0) > 0 && (
+                    <div className="mt-3 flex justify-between text-sm text-stone">
+                      <span>Delivery</span>
+                      <span className="tabular-nums">{formatPrice(open.delivery ?? 0)}</span>
+                    </div>
+                  )}
                   <div className="mt-3 flex justify-between text-sm font-medium">
                     <span>Total</span>
                     <span className="tabular-nums">{formatPrice(open.total)}</span>

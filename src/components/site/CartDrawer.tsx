@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect } from "react";
 import { Clock, Minus, Plus, X } from "lucide-react";
 import { SmartImage } from "@/components/SmartImage";
-import { MADE_TO_ORDER_LEAD, formatPrice, productImage } from "@/lib/catalog";
+import { INSERT_LABEL, MADE_TO_ORDER_LEAD, formatPrice, productImage } from "@/lib/catalog";
 import { setCartOpen, setCartQty, useCartDetails, useCartOpen, useProducts } from "@/lib/store";
 
 const CartPhoto = ({ src }: { src?: string }) =>
@@ -12,7 +12,7 @@ const CartPhoto = ({ src }: { src?: string }) =>
 
 export function CartDrawer() {
   const open = useCartOpen();
-  const { items, subtotal, count, hasMadeToOrder } = useCartDetails();
+  const { items, subtotal, delivery, withFurniture, total, count, hasMadeToOrder } = useCartDetails();
   const all = useProducts();
 
   useEffect(() => {
@@ -43,7 +43,7 @@ export function CartDrawer() {
           <>
             <ul className="flex-1 divide-y divide-sand overflow-y-auto px-6">
               {items.map((i) => (
-                <li key={i.productId + i.colorId + (i.sizeId ?? "")} className="flex gap-4 py-5">
+                <li key={i.productId + i.colorId + (i.sizeId ?? "") + (i.insert ? "+insert" : "")} className="flex gap-4 py-5">
                   <div className="relative size-24 shrink-0 overflow-hidden bg-linen">
                     <CartPhoto src={productImage(i.product, i.color, all)} />
                   </div>
@@ -56,6 +56,7 @@ export function CartDrawer() {
                       <span className="size-2.5 rounded-full border border-ink/10" style={{ backgroundColor: i.color.hex }} />
                       {i.color.name}
                       {i.size && <> · {i.size.label}</>}
+                      {i.insert && <> · {INSERT_LABEL}</>}
                     </p>
                     {i.readyNow ? (
                       <p className="mt-1 text-xs text-success">Ready now</p>
@@ -67,15 +68,15 @@ export function CartDrawer() {
                     )}
                     <div className="mt-3 flex items-center justify-between">
                       <div className="flex items-center border border-sand">
-                        <button className="px-2.5 py-1.5" onClick={() => setCartQty(i.productId, i.colorId, i.qty - 1, i.sizeId)} aria-label="Decrease">
+                        <button className="px-2.5 py-1.5" onClick={() => setCartQty(i.productId, i.colorId, i.qty - 1, i.sizeId, i.insert)} aria-label="Decrease">
                           <Minus className="size-3" />
                         </button>
                         <span className="w-7 text-center text-sm">{i.qty}</span>
-                        <button className="px-2.5 py-1.5" onClick={() => setCartQty(i.productId, i.colorId, i.qty + 1, i.sizeId)} aria-label="Increase">
+                        <button className="px-2.5 py-1.5" onClick={() => setCartQty(i.productId, i.colorId, i.qty + 1, i.sizeId, i.insert)} aria-label="Increase">
                           <Plus className="size-3" />
                         </button>
                       </div>
-                      <button onClick={() => setCartQty(i.productId, i.colorId, 0, i.sizeId)} className="text-xs text-stone underline underline-offset-4 hover:text-ink">
+                      <button onClick={() => setCartQty(i.productId, i.colorId, 0, i.sizeId, i.insert)} className="text-xs text-stone underline underline-offset-4 hover:text-ink">
                         Remove
                       </button>
                     </div>
@@ -94,7 +95,16 @@ export function CartDrawer() {
                 <span className="text-taupe">Subtotal</span>
                 <span>{formatPrice(subtotal)}</span>
               </div>
-              <p className="mt-1 text-xs text-stone">Delivery is confirmed by our team after you order.</p>
+              <div className="mt-1 flex justify-between text-sm">
+                <span className="text-taupe">
+                  Delivery <span className="text-xs text-stone">({withFurniture ? "order includes furniture" : "standard"})</span>
+                </span>
+                <span>{formatPrice(delivery)}</span>
+              </div>
+              <div className="mt-2 flex justify-between border-t border-sand pt-2 font-medium">
+                <span>Total</span>
+                <span>{formatPrice(total)}</span>
+              </div>
               <Link href="/checkout" onClick={() => setCartOpen(false)} className="btn-dark mt-5 w-full">
                 Checkout
               </Link>

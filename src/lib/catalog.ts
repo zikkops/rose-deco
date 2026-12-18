@@ -164,6 +164,27 @@ export const lifestyle = {
 };
 
 export const getCategory = (slug: string) => categories.find((x) => x.slug === slug);
+
+// ——— Cushion insert: cushion covers can be bought with the cushion inside, for a little more
+export const DEFAULT_INSERT_PRICE = 5;
+export const INSERT_LABEL = "with cushion insert";
+/** Products that offer the insert (everything under Cushions). */
+export const offersInsert = (p: Pick<Product, "category">) => inCategory("cushions", p.category);
+
+// ——— Delivery
+// One fee per order: the standard fee, or the furniture fee if at least one piece is furniture.
+// The admin can change both (Admin → Categories); stored as { standard, furniture }.
+export const DEFAULT_DELIVERY = { standard: 5, furniture: 10 };
+export type DeliveryKind = keyof typeof DEFAULT_DELIVERY;
+export const deliveryFees = (saved: Record<string, number>) => ({
+  standard: saved.standard ?? DEFAULT_DELIVERY.standard,
+  furniture: saved.furniture ?? DEFAULT_DELIVERY.furniture,
+});
+/** Does the order include furniture (any furniture subcategory)? */
+export const includesFurniture = (categorySlugs: string[]) => categorySlugs.some((s) => inCategory("furniture", s));
+/** The delivery fee for an order with these categories (0 for nothing). */
+export const deliveryFeeFor = (categorySlugs: string[], saved: Record<string, number>) =>
+  categorySlugs.length ? deliveryFees(saved)[includesFurniture(categorySlugs) ? "furniture" : "standard"] : 0;
 /** A category's photo: the one the admin uploaded (Admin → Categories), else the built-in one. */
 export const categoryImage = (c: Category, overrides: Record<string, string>) => overrides[c.slug] || c.image;
 /** Main categories (no parent) — what the menus and category grids show. */
@@ -267,8 +288,12 @@ export const choicePrice = (p: Product, sizeId?: string) => chosenSizes(p, sizeI
 export const choiceRegularPrice = (p: Product, sizeId?: string) =>
   chosenSizes(p, sizeId).reduce((s, o) => s + regularPriceFor(p, o?.id), 0);
 /** Bag lines for a choice — one per size for "Both"/"All". */
-export const choiceLines = (p: Product, colorId: string, qty: number, sizeId?: string) =>
-  chosenSizes(p, sizeId).map((o) => ({ productId: p.id, colorId, qty, ...(o ? { sizeId: o.id } : {}) }));
+export const choiceLines = (p: Product, colorId: string, qty: number, sizeId?: string, insert?: boolean) =>
+  chosenSizes(p, sizeId).map((o) => ({
+    productId: p.id, colorId, qty,
+    ...(o ? { sizeId: o.id } : {}),
+    ...(insert && offersInsert(p) ? { insert: true } : {}),
+  }));
 
 /** Several sizes at different prices → shown as "From $X". */
 export const hasPriceRange = (p: Product) => new Set(productSizes(p).map((s) => s.price)).size > 1;

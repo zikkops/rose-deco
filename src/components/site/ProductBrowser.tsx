@@ -236,7 +236,7 @@ export function ProductBrowser({ category }: { category?: string }) {
 
       <div className="mt-8 grid gap-10 lg:grid-cols-[240px_1fr] lg:gap-14">
         <aside className="hidden lg:block">
-          <div className="sticky top-[150px] max-h-[calc(100vh-170px)] overflow-y-auto pr-2">{panel}</div>
+          <div className="pr-2">{panel}</div>
         </aside>
 
         <div>

@@ -4,20 +4,21 @@ import { useRef, useState } from "react";
 import { Check, ExternalLink, ImageUp, Loader2, RotateCcw } from "lucide-react";
 import { PageHeader } from "./AdminShell";
 import { SmartImage } from "@/components/SmartImage";
-import { categoryImage, subcategoriesOf, topCategories, type Category } from "@/lib/catalog";
+import { DEFAULT_DELIVERY, DEFAULT_INSERT_PRICE, deliveryFees as feesFrom, categoryImage, subcategoriesOf, topCategories, type Category } from "@/lib/catalog";
 import { imageUploadReady, uploadProductImage } from "@/lib/image";
-import { setCategoryDescription, setCategoryImage, useCategoryImages } from "@/lib/store";
+import { setDeliveryFee, setCategoryDescription, setCategoryImage, setInsertPrice, useCategoryImages } from "@/lib/store";
 
 export function CategoriesAdmin() {
-  const { images, descriptions, loaded } = useCategoryImages();
+  const { images, descriptions, deliveryFees, loaded } = useCategoryImages();
   const subs = topCategories.flatMap((c) => subcategoriesOf(c.slug).map((sub) => ({ sub, parent: c })));
 
   return (
     <>
       <PageHeader
         title="Categories"
-        subtitle="The photo and description shown for each category on the website. Subcategories use their main category's photo."
+        subtitle="Delivery fees, and the photo and description of each category. Subcategories use their main category's photo."
       />
+      {loaded && <DeliveryFees saved={deliveryFees} />}
       {!imageUploadReady() && (
         <p className="mb-4 rounded-md border border-warning/30 bg-warning/10 px-4 py-2.5 text-sm text-warning">
           Image hosting isn&apos;t connected, so photos can&apos;t be uploaded yet.
@@ -129,10 +130,102 @@ function DescriptionField({ category, saved }: { category: Category; saved?: str
   );
 }
 
+/** The two delivery fees: one per order, the furniture one if the order has at least one furniture piece. */
+function DeliveryFees({ saved }: { saved: Record<string, number> }) {
+  const fees = feesFrom(saved);
+  return (
+    <section className="card-admin mb-6 p-4">
+      <h2 className="text-sm font-medium">Delivery fees</h2>
+      <p className="mt-1 text-xs text-stone">
+        Charged once per order and always shown at checkout. If the order has at least one furniture piece, the furniture fee is charged instead.
+      </p>
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <MoneyField
+          key={`s-${fees.standard}`}
+          id="delivery-standard"
+          label="Standard delivery"
+          hint={`Orders without furniture (default ${DEFAULT_DELIVERY.standard}$).`}
+          value={fees.standard}
+          custom={saved.standard !== undefined}
+          onSave={(v) => setDeliveryFee("standard", v)}
+        />
+        <MoneyField
+          key={`f-${fees.furniture}`}
+          id="delivery-furniture"
+          label="Delivery with furniture"
+          hint={`Orders with at least one furniture piece (default ${DEFAULT_DELIVERY.furniture}$).`}
+          value={fees.furniture}
+          custom={saved.furniture !== undefined}
+          onSave={(v) => setDeliveryFee("furniture", v)}
+        />
+      </div>
+    </section>
+  );
+}
+
+/** A $ amount with Save; "Default" goes back to the built-in value. */
+function MoneyField({
+  id, label, hint, value, custom, onSave,
+}: { id: string; label: string; hint: string; value: number; custom: boolean; onSave: (v: number | null) => Promise<void> }) {
+  const [text, setText] = useState(String(value));
+  const [state, setState] = useState<"idle" | "saving" | "error">("idle");
+  const num = Number(text);
+  const valid = text.trim() !== "" && Number.isFinite(num) && num >= 0;
+  const changed = valid && num !== value;
+
+  const save = async (v: number | null) => {
+    setState("saving");
+    try {
+      await onSave(v);
+      setState("idle");
+    } catch {
+      setState("error");
+    }
+  };
+
+  return (
+    <div>
+      <label htmlFor={id} className="text-[11px] text-stone">{label}</label>
+      <div className="mt-1 flex items-center gap-2">
+        <div className="relative w-24">
+          <span className="absolute top-1/2 left-2.5 -translate-y-1/2 text-xs text-stone">$</span>
+          <input
+            id={id}
+            type="number"
+            min={0}
+            step="0.5"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            className="input-admin pl-6 text-sm"
+          />
+        </div>
+        {changed && (
+          <button
+            type="button"
+            disabled={state === "saving"}
+            onClick={() => save(num)}
+            className="flex items-center gap-1.5 rounded-md bg-ink px-3 py-1.5 text-xs text-ivory hover:bg-accent-dark disabled:opacity-50"
+          >
+            {state === "saving" ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />} Save
+          </button>
+        )}
+        {!changed && custom && (
+          <button type="button" onClick={() => save(null)} title="Go back to the original amount" className="flex items-center gap-1 text-xs text-stone hover:text-ink">
+            <RotateCcw className="size-3" /> Default
+          </button>
+        )}
+      </div>
+      <p className="mt-1 text-[11px] leading-snug text-stone">{hint}</p>
+      {state === "error" && <p className="text-xs text-danger">Could not save — check your connection and that you are logged in as an admin.</p>}
+    </div>
+  );
+}
+
 function CategoryCard({
   category, images, descriptions, loaded,
 }: { category: Category; images: Record<string, string>; descriptions: Record<string, string>; loaded: boolean }) {
   const fileRef = useRef<HTMLInputElement>(null);
+  const { insertPrice } = useCategoryImages();
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState("");
   const custom = !!images[category.slug];
@@ -227,8 +320,19 @@ function CategoryCard({
         </div>
         {error && <p className="text-xs text-danger">{error}</p>}
         {loaded && (
-          <div className="mt-auto border-t border-sand pt-3">
+          <div className="mt-auto space-y-3 border-t border-sand pt-3">
             <DescriptionField key={descriptions[category.slug] ?? ""} category={category} saved={descriptions[category.slug]} />
+            {category.slug === "cushions" && (
+              <MoneyField
+                key={`i-${insertPrice ?? DEFAULT_INSERT_PRICE}`}
+                id="insert-price"
+                label="Cushion insert price"
+                hint="Added to a cushion cover when the customer ticks “Add the cushion insert”."
+                value={insertPrice ?? DEFAULT_INSERT_PRICE}
+                custom={insertPrice !== undefined}
+                onSave={setInsertPrice}
+              />
+            )}
           </div>
         )}
       </div>

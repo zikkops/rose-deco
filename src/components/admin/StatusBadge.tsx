@@ -1,4 +1,4 @@
-import type { OrderStatus } from "@/lib/store";
+import { statusLabel, type OrderStatus } from "@/lib/store";
 
 const styles: Record<OrderStatus, string> = {
   New: "bg-amber-50 text-amber-800 ring-amber-200",
@@ -13,7 +13,7 @@ export function StatusBadge({ status }: { status: OrderStatus }) {
   return (
     <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs whitespace-nowrap ring-1 ring-inset ${styles[status]}`}>
       <span className="size-1.5 rounded-full bg-current" />
-      {status}
+      {statusLabel[status]}
     </span>
   );
 }

@@ -4,15 +4,16 @@ import Link from "next/link";
 import { useState } from "react";
 import { Check, Clock } from "lucide-react";
 import { SmartImage } from "@/components/SmartImage";
-import { MADE_TO_ORDER_LEAD, formatPrice, productImage } from "@/lib/catalog";
-import { placeOrder, useCartDetails, useProducts, useProductsState, type Order } from "@/lib/store";
+import { INSERT_LABEL, MADE_TO_ORDER_LEAD, formatPrice, productImage } from "@/lib/catalog";
+import { placeOrder, savedCustomer, useCartDetails, useProducts, useProductsState, type Order } from "@/lib/store";
 
 export function Checkout() {
-  const { items, subtotal, hasMadeToOrder } = useCartDetails();
+  const { items, subtotal, delivery, withFurniture, total, hasMadeToOrder } = useCartDetails();
   const [placed, setPlaced] = useState<Order | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const { loaded } = useProductsState();
+  const [saved] = useState(savedCustomer); // details from the last order on this device
   const all = useProducts();
 
   if (placed) {
@@ -33,7 +34,10 @@ export function Checkout() {
             {waiting.map((i) => i.name).join(", ")} {waiting.length === 1 ? "was" : "were"} out of stock and will be ready for shipment in {MADE_TO_ORDER_LEAD}.
           </p>
         )}
-        <Link href="/categories" className="btn-dark mt-10">Continue browsing</Link>
+        <div className="mt-10 flex flex-col gap-3 sm:flex-row">
+          <Link href={`/order/${placed.id}`} className="btn-dark">See your order status</Link>
+          <Link href="/shop" className="btn-outline">Continue shopping</Link>
+        </div>
       </div>
     );
   }
@@ -71,15 +75,26 @@ export function Checkout() {
     >
       <div className="lg:col-span-7">
         <h1 className="font-serif text-5xl font-light">Checkout</h1>
-        <p className="mt-3 text-sm text-taupe">Payment is cash on delivery. We&apos;ll call you to confirm your order and delivery time.</p>
+        <p className="mt-3 text-lg text-taupe">Pay cash on delivery. We&apos;ll call you to confirm your order and the delivery time.</p>
 
-        <div className="mt-10 grid gap-x-8 gap-y-6 sm:grid-cols-2">
-          <input name="name" required className="input-lux" placeholder="Full name *" autoComplete="name" />
-          <input name="phone" required type="tel" className="input-lux" placeholder="Phone number *" autoComplete="tel" />
-          <input name="email" type="email" className="input-lux sm:col-span-2" placeholder="Email (optional)" autoComplete="email" />
-          <input name="city" required className="input-lux" placeholder="City / area *" autoComplete="address-level2" />
-          <input name="address" required className="input-lux" placeholder="Street, building, floor *" autoComplete="street-address" />
-          <textarea name="notes" rows={3} className="input-lux resize-none sm:col-span-2" placeholder="Notes for delivery (optional)" />
+        <div className="mt-10 grid gap-x-6 gap-y-5 sm:grid-cols-2">
+          <Field name="name" label="Your name" autoComplete="name" defaultValue={saved.name} />
+          <Field name="phone" label="Phone number" type="tel" autoComplete="tel" defaultValue={saved.phone} />
+          <Field name="city" label="City / area" autoComplete="address-level2" defaultValue={saved.city} />
+          <Field name="address" label="Street, building, floor" autoComplete="street-address" defaultValue={saved.address} />
+          <Field
+            name="email"
+            label="Email (optional — we'll send you a copy)"
+            type="email"
+            autoComplete="email"
+            defaultValue={saved.email}
+            required={false}
+            className="sm:col-span-2"
+          />
+          <label className="block sm:col-span-2">
+            <span className="text-base text-taupe">Notes for delivery (optional)</span>
+            <textarea name="notes" rows={3} className="mt-1 w-full resize-none border-2 border-sand bg-white px-4 py-3 text-lg outline-none focus:border-ink" />
+          </label>
         </div>
       </div>
 
@@ -88,7 +103,7 @@ export function Checkout() {
           <p className="text-xs tracking-[0.2em] uppercase">Order summary</p>
           <ul className="mt-4 divide-y divide-sand">
             {items.map((i) => (
-              <li key={i.productId + i.colorId + (i.sizeId ?? "")} className="flex gap-4 py-4">
+              <li key={i.productId + i.colorId + (i.sizeId ?? "") + (i.insert ? "+insert" : "")} className="flex gap-4 py-4">
                 <div className="relative size-16 shrink-0 overflow-hidden bg-linen">
                   {productImage(i.product, i.color, all) && (
                     <SmartImage src={productImage(i.product, i.color, all)!} alt="" fill sizes="64px" className="object-cover" />
@@ -99,7 +114,7 @@ export function Checkout() {
                     <p className="font-serif text-lg leading-tight">{i.product.name}</p>
                     <p className="whitespace-nowrap">{formatPrice(i.lineTotal)}</p>
                   </div>
-                  <p className="text-xs text-stone">{i.color.name}{i.size && <> · {i.size.label}</>} · Qty {i.qty}</p>
+                  <p className="text-xs text-stone">{i.color.name}{i.size && <> · {i.size.label}</>}{i.insert && <> · {INSERT_LABEL}</>} · Qty {i.qty}</p>
                   {i.readyNow ? (
                     <p className="mt-1 text-xs text-success">Ready now</p>
                   ) : (
@@ -115,15 +130,40 @@ export function Checkout() {
               Your order includes out-of-stock pieces. It will be ready for shipment in {MADE_TO_ORDER_LEAD}.
             </p>
           )}
-          <div className="mt-4 flex justify-between border-t border-sand pt-4">
-            <span>Total</span>
-            <span className="font-medium">{formatPrice(subtotal)}</span>
+          <div className="mt-4 border-t border-sand pt-4">
+            <div className="flex justify-between text-sm">
+                <span className="text-taupe">Subtotal</span>
+                <span>{formatPrice(subtotal)}</span>
+              </div>
+              <div className="mt-1 flex justify-between text-sm">
+                <span className="text-taupe">
+                  Delivery <span className="text-xs text-stone">({withFurniture ? "order includes furniture" : "standard"})</span>
+                </span>
+                <span>{formatPrice(delivery)}</span>
+              </div>
+              <div className="mt-2 flex justify-between border-t border-sand pt-2 font-medium">
+                <span>Total</span>
+                <span>{formatPrice(total)}</span>
+              </div>
           </div>
-          <p className="mt-1 text-xs text-stone">Delivery fee confirmed by phone.</p>
           {error && <p className="mt-4 text-sm text-danger">{error}</p>}
-          <button type="submit" disabled={busy} className="btn-dark mt-6 w-full disabled:opacity-60">{busy ? "Placing order…" : "Place order"}</button>
+          <button type="submit" disabled={busy} className="btn-dark mt-6 w-full py-5 text-base disabled:opacity-60">{busy ? "Placing order…" : `Place order · ${formatPrice(total)}`}</button>
         </div>
       </aside>
     </form>
+  );
+}
+
+function Field({ name, label, className, ...rest }: { name: string; label: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <label className={`block ${className ?? ""}`}>
+      <span className="text-base text-taupe">{label}</span>
+      <input
+        name={name}
+        required={rest.required ?? true}
+        className="mt-1 w-full border-2 border-sand bg-white px-4 py-3 text-lg outline-none focus:border-ink"
+        {...rest}
+      />
+    </label>
   );
 }
