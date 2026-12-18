@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { DELIVERY_LABELS } from "@/lib/catalog";
 import { useEffect } from "react";
 import { Clock, Minus, Plus, X } from "lucide-react";
 import { SmartImage } from "@/components/SmartImage";
@@ -12,7 +13,7 @@ const CartPhoto = ({ src }: { src?: string }) =>
 
 export function CartDrawer() {
   const open = useCartOpen();
-  const { items, subtotal, delivery, withFurniture, total, count, hasMadeToOrder } = useCartDetails();
+  const { items, subtotal, delivery, deliveryKind, total, count, hasMadeToOrder } = useCartDetails();
   const all = useProducts();
 
   useEffect(() => {
@@ -97,7 +98,7 @@ export function CartDrawer() {
               </div>
               <div className="mt-1 flex justify-between text-sm">
                 <span className="text-taupe">
-                  Delivery <span className="text-xs text-stone">({withFurniture ? "order includes furniture" : "standard"})</span>
+                  Delivery <span className="text-xs text-stone">({DELIVERY_LABELS[deliveryKind]})</span>
                 </span>
                 <span>{formatPrice(delivery)}</span>
               </div>

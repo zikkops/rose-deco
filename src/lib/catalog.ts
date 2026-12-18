@@ -174,17 +174,29 @@ export const offersInsert = (p: Pick<Product, "category">) => inCategory("cushio
 // ——— Delivery
 // One fee per order: the standard fee, or the furniture fee if at least one piece is furniture.
 // The admin can change both (Admin → Categories); stored as { standard, furniture }.
-export const DEFAULT_DELIVERY = { standard: 5, furniture: 10 };
+/** Delivery tiers: the biggest piece in the order decides the fee, charged once. */
+export const DEFAULT_DELIVERY = { standard: 5, sideTables: 10, large: 30 };
 export type DeliveryKind = keyof typeof DEFAULT_DELIVERY;
-export const deliveryFees = (saved: Record<string, number>) => ({
+export const DELIVERY_LABELS: Record<DeliveryKind, string> = {
+  standard: "standard",
+  sideTables: "order includes a side table",
+  large: "order includes a coffee table or chair",
+};
+export const deliveryFees = (saved: Record<string, number>): Record<DeliveryKind, number> => ({
   standard: saved.standard ?? DEFAULT_DELIVERY.standard,
-  furniture: saved.furniture ?? DEFAULT_DELIVERY.furniture,
+  sideTables: saved.sideTables ?? DEFAULT_DELIVERY.sideTables,
+  large: saved.large ?? DEFAULT_DELIVERY.large,
 });
-/** Does the order include furniture (any furniture subcategory)? */
-export const includesFurniture = (categorySlugs: string[]) => categorySlugs.some((s) => inCategory("furniture", s));
+/** Which delivery tier an order with these categories falls in. */
+export const deliveryKindFor = (categorySlugs: string[]): DeliveryKind =>
+  categorySlugs.some((s) => inCategory("coffee-tables", s) || inCategory("armchairs", s))
+    ? "large"
+    : categorySlugs.some((s) => inCategory("side-tables", s))
+      ? "sideTables"
+      : "standard";
 /** The delivery fee for an order with these categories (0 for nothing). */
 export const deliveryFeeFor = (categorySlugs: string[], saved: Record<string, number>) =>
-  categorySlugs.length ? deliveryFees(saved)[includesFurniture(categorySlugs) ? "furniture" : "standard"] : 0;
+  categorySlugs.length ? deliveryFees(saved)[deliveryKindFor(categorySlugs)] : 0;
 /** A category's photo: the one the admin uploaded (Admin → Categories), else the built-in one. */
 export const categoryImage = (c: Category, overrides: Record<string, string>) => overrides[c.slug] || c.image;
 /** Main categories (no parent) — what the menus and category grids show. */

@@ -33,7 +33,7 @@ export function CategoriesAdmin() {
         <section className="mt-10">
           <h2 className="text-sm font-medium">Subcategories</h2>
           <p className="mt-1 text-xs text-stone">Only the description can be changed — they show their main category&apos;s photo.</p>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+          <div className="mt-4 grid gap-4 sm:grid-cols-3 lg:grid-cols-3 2xl:grid-cols-4">
             {subs.map(({ sub, parent }) => (
               <div key={sub.slug} className="card-admin flex flex-col gap-3 p-3">
                 <div className="flex items-center justify-between gap-2">
@@ -137,26 +137,35 @@ function DeliveryFees({ saved }: { saved: Record<string, number> }) {
     <section className="card-admin mb-6 p-4">
       <h2 className="text-sm font-medium">Delivery fees</h2>
       <p className="mt-1 text-xs text-stone">
-        Charged once per order and always shown at checkout. If the order has at least one furniture piece, the furniture fee is charged instead.
+        Charged once per order and always shown at checkout. The biggest piece decides: a coffee table or chair → the top fee; otherwise a side table → the middle fee; otherwise the standard fee.
       </p>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <MoneyField
           key={`s-${fees.standard}`}
           id="delivery-standard"
           label="Standard delivery"
-          hint={`Orders without furniture (default ${DEFAULT_DELIVERY.standard}$).`}
+          hint={`Everything else (default ${DEFAULT_DELIVERY.standard}$).`}
           value={fees.standard}
           custom={saved.standard !== undefined}
           onSave={(v) => setDeliveryFee("standard", v)}
         />
         <MoneyField
-          key={`f-${fees.furniture}`}
-          id="delivery-furniture"
-          label="Delivery with furniture"
-          hint={`Orders with at least one furniture piece (default ${DEFAULT_DELIVERY.furniture}$).`}
-          value={fees.furniture}
-          custom={saved.furniture !== undefined}
-          onSave={(v) => setDeliveryFee("furniture", v)}
+          key={`t-${fees.sideTables}`}
+          id="delivery-side-tables"
+          label="With a side table"
+          hint={`Orders with a side table (default ${DEFAULT_DELIVERY.sideTables}$).`}
+          value={fees.sideTables}
+          custom={saved.sideTables !== undefined}
+          onSave={(v) => setDeliveryFee("sideTables", v)}
+        />
+        <MoneyField
+          key={`l-${fees.large}`}
+          id="delivery-large"
+          label="With a coffee table or chair"
+          hint={`Orders with a coffee table or armchair (default ${DEFAULT_DELIVERY.large}$).`}
+          value={fees.large}
+          custom={saved.large !== undefined}
+          onSave={(v) => setDeliveryFee("large", v)}
         />
       </div>
     </section>

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { DELIVERY_LABELS } from "@/lib/catalog";
 import { useState } from "react";
 import { Check, Clock } from "lucide-react";
 import { SmartImage } from "@/components/SmartImage";
@@ -8,7 +9,7 @@ import { INSERT_LABEL, MADE_TO_ORDER_LEAD, formatPrice, productImage } from "@/l
 import { placeOrder, savedCustomer, useCartDetails, useProducts, useProductsState, type Order } from "@/lib/store";
 
 export function Checkout() {
-  const { items, subtotal, delivery, withFurniture, total, hasMadeToOrder } = useCartDetails();
+  const { items, subtotal, delivery, deliveryKind, total, hasMadeToOrder } = useCartDetails();
   const [placed, setPlaced] = useState<Order | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -137,7 +138,7 @@ export function Checkout() {
               </div>
               <div className="mt-1 flex justify-between text-sm">
                 <span className="text-taupe">
-                  Delivery <span className="text-xs text-stone">({withFurniture ? "order includes furniture" : "standard"})</span>
+                  Delivery <span className="text-xs text-stone">({DELIVERY_LABELS[deliveryKind]})</span>
                 </span>
                 <span>{formatPrice(delivery)}</span>
               </div>

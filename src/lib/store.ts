@@ -19,7 +19,7 @@ import {
   updateDoc,
 } from "firebase/firestore";
 import { auth, db, isAdminEmail } from "./firebase";
-import { DEFAULT_INSERT_PRICE, INSERT_LABEL, bundleParts, deliveryFeeFor, includesFurniture, type DeliveryKind, offersInsert, canBuyAlone, findSize, productImage, isListed, priceFor, resolveProduct, type BundlePart, type Product } from "./catalog";
+import { DEFAULT_INSERT_PRICE, INSERT_LABEL, bundleParts, deliveryFeeFor, deliveryKindFor, type DeliveryKind, offersInsert, canBuyAlone, findSize, productImage, isListed, priceFor, resolveProduct, type BundlePart, type Product } from "./catalog";
 import { deleteHostedImages } from "./image";
 
 type Listener = () => void;
@@ -456,14 +456,14 @@ export const useCartDetails = () => {
     });
     const subtotal = items.reduce((s, i) => s + i.lineTotal, 0);
     const delivery = deliveryFeeFor(items.map((i) => i.product.category), deliveryFees);
-    const withFurniture = includesFurniture(items.map((i) => i.product.category));
+    const deliveryKind = deliveryKindFor(items.map((i) => i.product.category));
     return {
       items,
       count: items.reduce((s, i) => s + i.qty, 0),
       subtotal,
       delivery,
-      /** true when the furniture delivery fee applies */
-      withFurniture,
+      /** which delivery tier applies */
+      deliveryKind,
       total: subtotal + delivery,
       hasMadeToOrder: items.some((i) => !i.readyNow),
     };
