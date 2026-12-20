@@ -3,17 +3,20 @@ import { brand } from "@/lib/brand";
 import { formatPrice } from "@/lib/catalog";
 import type { Order } from "@/lib/store";
 
-// Order emails are sent from the shop's Gmail account.
-// Needs, in .env.local and on Vercel (Settings → Environment Variables):
-//   GMAIL_USER          the Gmail address that sends (e.g. rozedecohq@gmail.com)
-//   GMAIL_APP_PASSWORD  a Google "App password" for that account (not the normal password)
+// Order emails are sent from the shop mailbox (info@rozedeco.com, hosted by Hostinger).
+// Needs, in .env.local and on the host (Hostinger / Vercel environment variables):
+//   SMTP_PASS           the password of the info@rozedeco.com mailbox
 // Optional:
-//   ORDER_EMAIL_TO      who receives new orders (default: the brand email)
+//   SMTP_USER           the mailbox that sends (default info@rozedeco.com)
+//   SMTP_HOST           default smtp.hostinger.com
+//   SMTP_PORT           default 465 (SSL)
+//   ORDER_EMAIL_TO      who receives new orders (default: the sending mailbox)
 //   SITE_URL            the live site address, for the "view your order" link
 
 export const SITE_URL = (process.env.SITE_URL || "https://rose-deco.vercel.app").replace(/\/$/, "");
 
-export const emailReady = () => !!(process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD);
+const SMTP_USER = () => process.env.SMTP_USER || "info@rozedeco.com";
+export const emailReady = () => !!process.env.SMTP_PASS;
 
 const esc = (s: unknown) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -85,11 +88,13 @@ function orderHtml(order: Order, forCustomer: boolean) {
 /** Sends the new order to the shop, and a copy to the customer if they gave an email. */
 export async function sendOrderEmails(order: Order) {
   const transport = nodemailer.createTransport({
-    service: "gmail",
-    auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD },
+    host: process.env.SMTP_HOST || "smtp.hostinger.com",
+    port: Number(process.env.SMTP_PORT || 465),
+    secure: Number(process.env.SMTP_PORT || 465) === 465,
+    auth: { user: SMTP_USER(), pass: process.env.SMTP_PASS },
   });
-  const from = `"${brand.name}" <${process.env.GMAIL_USER}>`;
-  const shop = process.env.ORDER_EMAIL_TO || brand.email;
+  const from = `"${brand.name}" <${SMTP_USER()}>`;
+  const shop = process.env.ORDER_EMAIL_TO || SMTP_USER();
   const sends = [
     transport.sendMail({
       from,

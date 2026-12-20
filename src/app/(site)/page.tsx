@@ -16,7 +16,7 @@ export default function HomePage() {
       <section className="relative flex h-[92vh] min-h-[620px] items-end overflow-hidden">
         <Image
           src={lifestyle.hero}
-          alt="Living room styled with Roze Déco pieces"
+          alt="Roze Déco purple dog sculptures"
           fill
           priority
           sizes="100vw"
@@ -140,17 +140,17 @@ export default function HomePage() {
       </section>
 
       {/* Ready now band */}
-      <section className="bg-ink py-20 text-center text-ivory lg:py-24">
+      <section className="bg-ink py-10 text-center text-ivory sm:py-16 lg:py-24">
         <div className="container-lux">
           <p className="eyebrow text-accent-light">Ready now</p>
-          <h2 className="mx-auto mt-4 max-w-3xl font-serif text-4xl font-light lg:text-6xl">
+          <h2 className="mx-auto mt-3 max-w-3xl font-serif text-2xl font-light sm:mt-4 sm:text-4xl lg:text-6xl">
             Look for the Ready now tag
           </h2>
-          <p className="mx-auto mt-5 max-w-lg text-sm leading-relaxed text-ivory/75">
+          <p className="mx-auto mt-3 max-w-lg text-sm leading-relaxed text-ivory/75 sm:mt-5">
             Ready now pieces ship right away. Out-of-stock pieces can still be
             ordered — they&apos;ll be ready for shipment in about 2 weeks.
           </p>
-          <Link href="/categories" className="btn-light mt-10">
+          <Link href="/categories" className="btn-light mt-6 sm:mt-10">
             Browse categories
           </Link>
         </div>

@@ -151,12 +151,12 @@ export const categories: Category[] = [
 ];
 
 export const lifestyle = {
-  hero: img("1618220179428-22790b461013", 2000),
-  heroAlt: img("1616046229478-9901c5536a45", 2000),
-  living: img("1615873968403-89e068629265", 1600),
-  bright: img("1600210492486-724fe5c67fb0", 1600),
+  hero: "/images/hero-purple-dogs.jpg",
+  heroAlt: "/images/about-bling-sculptures.jpg",
+  living: "/images/about-ceramic-birds.jpg",
+  bright: "/images/contact-bling-helmet.jpg",
   lounge: img("1615529182904-14819c35db37", 1600),
-  bedroom: img("1615874959474-d609969a20ed", 1600),
+  bedroom: "/images/about-balloon-dog.jpg",
   studio: img("1615875605825-5eb9bb5d52ac", 1600),
   shelves: img("1594026112284-02bb6f3352fe", 1600),
   showroom: img("1586023492125-27b2c045efd7", 1600),

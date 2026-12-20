@@ -7,9 +7,10 @@ import { categories, inCategory, isNewProduct, isReadyNow, lowestPrice, subcateg
 import { useActiveProducts, useProductsState } from "@/lib/store";
 import { CardsSkeleton } from "./Skeletons";
 
-type Sort = "featured" | "newest" | "price-asc" | "price-desc";
+type Sort = "mixed" | "featured" | "newest" | "price-asc" | "price-desc";
 
 const sortLabels: Record<Sort, string> = {
+  mixed: "Mixed",
   featured: "Featured",
   newest: "Newest",
   "price-asc": "Price: low to high",
@@ -38,6 +39,45 @@ type Filters = {
 
 const empty: Filters = { categories: [], prices: [], materials: [], colors: [], availability: "all" };
 
+/** Small seeded random number generator, so the mix stays put while browsing. */
+function seeded(seed: number) {
+  let a = Math.floor(seed * 2 ** 32) >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function shuffle<T>(list: T[], rand: () => number) {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+const mainCategory = (slug: string) => categories.find((c) => c.slug === slug)?.parent ?? slug;
+/** Shop mix: shuffled, 4 pieces from one category, then 4 from the next, and so on — never opening with cushions. */
+function mixByCategory(list: Product[], seed: number) {
+  const rand = seeded(seed);
+  const groups = new Map<string, Product[]>();
+  for (const p of list) {
+    const k = mainCategory(p.category);
+    groups.set(k, [...(groups.get(k) ?? []), p]);
+  }
+  const order = shuffle([...groups.keys()], rand);
+  if (order[0] === "cushions" && order.length > 1) {
+    const j = 1 + Math.floor(rand() * (order.length - 1));
+    [order[0], order[j]] = [order[j], order[0]];
+  }
+  const queues = order.map((k) => shuffle(groups.get(k)!, rand));
+  const out: Product[] = [];
+  while (queues.some((q) => q.length)) for (const q of queues) out.push(...q.splice(0, 4));
+  return out;
+}
+
 const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
 export function ProductBrowser({ category }: { category?: string }) {
@@ -50,7 +90,9 @@ export function ProductBrowser({ category }: { category?: string }) {
     : topCategories.flatMap((c) => [c, ...subcategoriesOf(c.slug)]);
 
   const [filters, setFilters] = useState<Filters>(empty);
-  const [sort, setSort] = useState<Sort>("featured");
+  const [sort, setSort] = useState<Sort>(category ? "featured" : "mixed");
+  // A new mix every visit to the shop (products only render in the browser, so no hydration mismatch)
+  const [seed] = useState(() => Math.random());
   const [cols, setCols] = useState<3 | 4>(3);
   const [drawer, setDrawer] = useState(false);
 
@@ -80,8 +122,9 @@ export function ProductBrowser({ category }: { category?: string }) {
     if (sort === "price-desc") sorted.sort((a, b) => lowestPrice(b) - lowestPrice(a));
     if (sort === "newest") sorted.sort((a, b) => Number(isNewProduct(b)) - Number(isNewProduct(a)) || b.createdAt - a.createdAt);
     if (sort === "featured") sorted.sort((a, b) => Number(b.featured) - Number(a.featured));
+    if (sort === "mixed") return mixByCategory(sorted, seed);
     return sorted;
-  }, [products, filters, sort]);
+  }, [products, filters, sort, seed]);
 
   const chips: { label: string; clear: () => void }[] = [
     ...filters.categories.map((c) => ({
@@ -217,7 +260,7 @@ export function ProductBrowser({ category }: { category?: string }) {
               onChange={(e) => setSort(e.target.value as Sort)}
               className="cursor-pointer appearance-none bg-transparent pr-5 tracking-[0.15em] uppercase outline-none"
             >
-              {Object.entries(sortLabels).map(([v, l]) => (
+              {Object.entries(sortLabels).filter(([v]) => !category || v !== "mixed").map(([v, l]) => (
                 <option key={v} value={v}>{l}</option>
               ))}
             </select>

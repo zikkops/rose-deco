@@ -20,7 +20,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "Too late to email this order." }, { status: 410 });
   if (sent.has(order.id)) return Response.json({ ok: true, already: true });
   if (!emailReady()) {
-    console.warn("[order-email] GMAIL_USER / GMAIL_APP_PASSWORD are not set — no email sent for", order.number);
+    console.warn("[order-email] SMTP_PASS is not set — no email sent for", order.number);
     return Response.json({ error: "Email is not set up." }, { status: 503 });
   }
   try {

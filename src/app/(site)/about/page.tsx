@@ -51,7 +51,7 @@ export default function AboutPage() {
         <div className="relative h-[320px] overflow-hidden sm:h-auto sm:aspect-[21/9]">
           <Image
             src={lifestyle.heroAlt}
-            alt="An interior styled with Roze Déco pieces"
+            alt="Roze Déco crystal sculptures"
             fill
             priority
             sizes="100vw"
