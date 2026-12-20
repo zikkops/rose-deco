@@ -6,6 +6,9 @@ const nextConfig: NextConfig = {
   experimental: {
     // Only nudge coding agents about security upgrades
     agentUpgrade: "security",
+    // Some hosts (e.g. Hostinger) block the loopback sockets Turbopack uses to talk to
+    // its loader child processes; worker threads avoid that.
+    turbopackPluginRuntimeStrategy: "workerThreads",
   },
   images: {
     // Demo photography (Unsplash) + product uploads (ImageKit)
