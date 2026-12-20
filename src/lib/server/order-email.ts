@@ -13,7 +13,7 @@ import type { Order } from "@/lib/store";
 //   ORDER_EMAIL_TO      who receives new orders (default: the sending mailbox)
 //   SITE_URL            the live site address, for the "view your order" link
 
-export const SITE_URL = (process.env.SITE_URL || "https://rose-deco.vercel.app").replace(/\/$/, "");
+export const SITE_URL = (process.env.SITE_URL || "https://rozedeco.com").replace(/\/$/, "");
 
 const SMTP_USER = () => process.env.SMTP_USER || "info@rozedeco.com";
 export const emailReady = () => !!process.env.SMTP_PASS;
