@@ -49,6 +49,8 @@ export function Footer() {
               <li><Link href="/about" className="hover:text-ivory">Our Story</Link></li>
               <li><Link href="/about#craft" className="hover:text-ivory">Our Approach</Link></li>
               <li><Link href="/contact#faq" className="hover:text-ivory">FAQ</Link></li>
+              <li><Link href="/terms" className="hover:text-ivory">Terms &amp; Conditions</Link></li>
+              <li><Link href="/privacy" className="hover:text-ivory">Privacy Policy</Link></li>
             </ul>
           </div>
           <div>
@@ -67,8 +69,8 @@ export function Footer() {
           <p>© 2026 Roze Déco. Designed & produced in Lebanon.</p>
           <div className="flex gap-6">
             <a href={brand.instagramUrl} target="_blank" rel="noopener noreferrer" className="hover:text-ivory">Instagram</a>
-            <span>Privacy</span>
-            <span>Terms</span>
+            <Link href="/privacy" className="hover:text-ivory">Privacy Policy</Link>
+            <Link href="/terms" className="hover:text-ivory">Terms &amp; Conditions</Link>
           </div>
         </div>
       </div>
